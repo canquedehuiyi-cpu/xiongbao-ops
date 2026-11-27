@@ -4,7 +4,7 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| `rebrand/` | 去品牌改名表（`rename-map.ts`）、保护清单（`protect.json`，只剩 `forever` 与 `upstream` 上游自有地址两类）、改名工具（`apply.ts`）、剩余旧词报告（`report.ts`）。从产品仓库 `xiongbao/scripts/rebrand/` 搬来 |
+| `rebrand/` | 去品牌改名表（`rename-map.ts`）、保护清单（`protect.json`，只剩 `forever`、`until: "R5"` 与 `upstream` 上游自有地址三类）、改名工具（`apply.ts`）、剩余旧词报告（`report.ts`）。从产品仓库 `xiongbao/scripts/rebrand/` 搬来 |
 | `sync/` | 上游同步工具、上游地址与同步点（`state.json`），用法见 [`sync/README.md`](sync/README.md) |
 | `reference/upstream/` | 产品仓库里删掉的旧同步说明、脚本与工作流原文，只作参考 |
 
@@ -12,7 +12,7 @@
 
 ## 常用命令
 
-对产品仓库跑剩余旧词报告（R4 关口：除 `forever` 条目保护的之外，任何旧词都算失败）：
+对产品仓库跑剩余旧词报告（R4 关口：除 `forever` 与 `until: "R5"` 条目保护的之外，任何旧词都算失败）：
 
 ```bash
 bun rebrand/report.ts --phase R4 --fail-on-any --product <产品仓库路径>
@@ -41,3 +41,14 @@ PRODUCT_REPO=<产品仓库路径> bun test rebrand/rename-map.test.ts
 ```bash
 <产品仓库>/xiongbao/node_modules/.bin/tsc -p tsconfig.json --typeRoots <产品仓库>/xiongbao/node_modules/@types
 ```
+
+## 已知缺口
+
+产品仓库 `xiongbao/scripts/rebrand/` 里有两个工具没有搬过来：
+
+- `refresh-guards.ts`：把产品仓库品牌护栏的预算、白名单与产物词表同步到改名后的状态。这些护栏文件由 Task 27 删除或重写，搬过来也用不上。
+- `prod-inspect.sh`：R0 阶段的现网只读核对脚本。去品牌的现网核对已经做完。
+
+需要时可从产品仓库 R4 之前的历史里取原文（例如提交 `28bd45bd2` 的 `xiongbao/scripts/rebrand/`）。
+
+品牌护栏的代码、数据与夹具（`GUARD_PATHS`）仍被报告与改名工具跳过。Task 27 重写护栏之后再决定：继续跳过，还是为护栏夹具登记 `forever` 条目。

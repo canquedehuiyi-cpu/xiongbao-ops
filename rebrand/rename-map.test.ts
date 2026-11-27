@@ -191,9 +191,17 @@ describe("保护清单按阶段到期", () => {
     expect(lasting.test("kept-to-r5")).toBe(true);
   });
 
-  test("运维仓库的真实清单只剩 forever 与 upstream（上游自有）条目", () => {
+  test("运维仓库的真实清单只剩 forever、R5 与 upstream（上游自有）条目", () => {
     const kinds = new Set(readProtectEntries().map((entry) => entry.until));
-    expect([...kinds].sort()).toEqual(["forever", "upstream"]);
+    expect([...kinds].sort()).toEqual(["R5", "forever", "upstream"]);
+    // R5 条目挺过 R4：v0.2.17 拒绝旧前缀的判定在 R4 仍受保护，别处同样的文字照改。
+    const refusal = 'OLD_PREFIX = "OPENBOT_"';
+    expect(
+      renameText(refusal, loadProtect("R4", "xiongbao/shared/env-name.ts")),
+    ).toBe(refusal);
+    expect(renameText(refusal, loadProtect("R4"))).toBe(
+      'OLD_PREFIX = "XIONGBAO_"',
+    );
     const copyright = "Copyright (c) 2026 CopilotKit";
     expect(renameText(copyright, loadProtect("R4"))).toBe(copyright);
   });

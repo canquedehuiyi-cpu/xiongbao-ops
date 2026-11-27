@@ -90,8 +90,9 @@ bun sync/sync-upstream.ts --confirm --target <上游目标提交> --product <产
 
 - 有六种写法，按顺序做子串替换，区分大小写：`@openbot/`→`@xiongbao/`、`OPENBOT`→`XIONGBAO`、`OpenBot`→`XiongBao`、`Openbot`→`Xiongbao`、`openBot`→`xiongBao`、`openbot`→`xiongbao`。
 - 跳过路径的内容和文件名都不改：`archives/`、`xiongbao/server/drizzle/`、`xiongbao/server/recovery/**/sql/`、`xiongbao/server/recovery/**/meta/`、`node_modules/`、`bun.lock`。二进制文件也不改。
-- 保护清单只剩两类条目：
+- 保护清单只剩三类条目：
   - `forever` 条目：已经落在用户数据里、必须永远认的旧名，以及许可证和依赖包路径。
+  - `until: "R5"` 条目：要等运维先在第三方系统里改名（例如 Composio 控制台里的旧后缀），或者要在 R5 导出新仓库前才删的拒绝旧名代码。R4 关口放行它们。
   - `upstream` 条目：上游自有地址。同步时不改名，但它们留在产品里会被报出来。
 
 ## 测试

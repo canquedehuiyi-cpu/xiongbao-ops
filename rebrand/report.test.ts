@@ -71,7 +71,7 @@ const files = [
 ];
 
 describe("findLeftovers", () => {
-  // 运维仓库的保护清单只剩 forever 条目：夹具借用其中限定到 auth/index.ts 的旧版移动端回调 scheme。
+  // 运维仓库的保护清单没有 R1–R4 条目：夹具借用其中限定到 auth/index.ts 的旧版移动端回调 scheme（forever）。
   test("依赖声明与许可证段放行，只剩两处旧词，其中 forever 条目保护的那处受保护", () => {
     const found = findLeftovers(files, "R1", root);
     expect(found).toEqual([

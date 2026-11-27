@@ -31,7 +31,7 @@ import { type Leftover, scanText } from "../rebrand/report";
  *     [--into <产品主线，默认 origin/main，没有就 main>] [--state <state.json>]
  *
  * 做法：取上游旧同步点（state.json 的 commit）与目标提交两棵树里 --dirs 范围内的文件 → 对两棵树套同一张
- * 改名表（内容 + 路径，保护清单只剩 forever 与上游自有地址）→ 以改名后的旧同步点为共同祖先，与产品仓库
+ * 改名表（内容 + 路径，保护清单只剩 forever、R5 与上游自有地址）→ 以改名后的旧同步点为共同祖先，与产品仓库
  * 对应目录做 `git merge-tree` 三方合并（在临时仓库里做，上游原始对象不进产品仓库）→ 合并结果作为产品
  * 当前提交的子提交写到新分支（不碰产品的工作区与当前分支）→ 打印剩余旧词报告与冲突文件列表。
  *
