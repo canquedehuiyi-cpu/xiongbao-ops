@@ -1,0 +1,108 @@
+[
+  {
+    "text": "\"openbot/share_private_information\"",
+    "file": "xiongbao/server/src/proactive/private-share.ts",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：审批记录的动作摘要（action_digest）覆盖 toolRef，记录不能改写、迁移也没改，执行审批记录里的动作时仍要认 v0.2.16 之前的引用（approvals/execute.ts）；保存的规则已由 0241 改成新引用，规则匹配只认新引用"
+  },
+  {
+    "text": "\"openbot/share_private_information\"",
+    "file": "xiongbao/shared/audit-words.ts",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：审计记录只追加、不改写，0240 之前的旧行里工具引用仍是旧名，活动页只要还留着这些行就要按它显示中文名"
+  },
+  {
+    "text": "\"openbotmobile://\"",
+    "file": "xiongbao/server/src/auth/index.ts",
+    "until": "forever",
+    "reason": "已装到手机上的旧版移动端（2026-11-12 改名前构建）在系统里登记的回调 scheme 是 openbotmobile://，服务器无法让已装客户端改登记，去掉就会让这些手机永远登录不回来；服务器继续双认（仅在配置了 EXPO_PROJECT_ID 的部署上才信任该 scheme）。只写新：新构建只登记 xiongbao://"
+  },
+  {
+    "text": "startsWith(\"openbot/\")",
+    "file": "xiongbao/app/src/components/approvals/describe-rules.tsx",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：审批记录（摘要覆盖、不可改写）与审计行（只追加）里 v0.2.16 之前的工具引用前缀，网页按私密信息显示"
+  },
+  {
+    "file": "xiongbao/LICENSE",
+    "text": "Copyright (c) 2026 CopilotKit",
+    "until": "forever",
+    "reason": "MIT 许可证署名（只在许可证文件里）"
+  },
+  {
+    "file": "xiongbao/NOTICE",
+    "text": "Copyright (c) 2026 CopilotKit",
+    "until": "forever",
+    "reason": "MIT 许可证署名（只在许可证文件里）"
+  },
+  {
+    "file": "xiongbao/biome.json",
+    "text": "\"@copilotkit/**\"",
+    "until": "forever",
+    "reason": "lint 规则里依赖包 @copilotkit/* 的路径通配，不是品牌"
+  },
+  {
+    "file": "xiongbao/app/tests/a2ui-frame.test.tsx",
+    "text": "\"@copilotkit/react-core/v2/styles.css\"",
+    "until": "forever",
+    "reason": "依赖包 @copilotkit/* 的模块路径（按包名解析依赖文件），不是品牌"
+  },
+  {
+    "file": "xiongbao/app/tests/a2ui-markdown.test.tsx",
+    "pattern": "\"@copilotkit/(?:react-core/v2|shared)/generative-ui\"",
+    "until": "forever",
+    "reason": "依赖包 @copilotkit/* 的模块路径（按包名解析依赖文件），不是品牌"
+  },
+  {
+    "file": "xiongbao/app/tests/router.test.ts",
+    "text": "/node_modules/.bun/@copilotkit+react-core@1.70.1/node_modules/@copilotkit/react-core/dist/index.js",
+    "until": "forever",
+    "reason": "依赖包 @copilotkit/* 的模块路径（按包名解析依赖文件），不是品牌（分包规则对 node_modules 路径的判断）"
+  },
+  {
+    "file": "xiongbao/scripts/acceptance/i18n-scan.ts",
+    "text": "|copilotkit|",
+    "until": "forever",
+    "reason": "界面文案扫描器的品牌词表：要能认出这个词才能拦住它，不是品牌"
+  },
+  {
+    "file": "xiongbao/server/tests/auth-mobile-scheme.integration.test.ts",
+    "pattern": "openbotmobile",
+    "until": "forever",
+    "reason": "测试证明 auth/index.ts 永久保留的旧移动端回调 scheme（已装旧版移动端的登记，见该条）仍被接受、仿冒前缀仍被拒绝"
+  },
+  {
+    "file": "xiongbao/shared/xiongbao-actor.ts",
+    "text": "actor.startsWith(\"openbot:\")",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：系统来源标记的旧前缀：0240 改写了除审计外各表里的标记，审计记录只追加、保留旧前缀，活动页只要还留着这些行就要把它们读成系统发起"
+  },
+  {
+    "file": "xiongbao/app/tests/audit-grant-rows.test.tsx",
+    "pattern": "\"openbot:(?:always-on|personal-defaults)\"",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：测试证明活动页把审计记录里 0240 之前写下的旧前缀来源标记（只追加、不改写）读成系统发起"
+  },
+  {
+    "file": "xiongbao/app/tests/audit-xiongbao-setup-rows.test.tsx",
+    "pattern": "\"openbot:(?:always-on|personal-defaults)\"",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：测试证明活动页把审计记录里 0240 之前写下的旧前缀来源标记（只追加、不改写）读成系统发起"
+  },
+  {
+    "file": "xiongbao/app/tests/personal-says-xiongbao.test.tsx",
+    "pattern": "\"openbot:(?:always-on|personal-defaults)\"",
+    "until": "forever",
+    "reason": "永久保留（R4 裁决）：测试证明活动页把审计记录里 0240 之前写下的旧前缀来源标记（只追加、不改写）读成系统发起"
+  },
+  {
+    "pattern": "(?i:copilotkit/(?:charts/)?openbot[\\w.-]*)",
+    "until": "upstream",
+    "reason": "上游自有地址（github.com/CopilotKit/OpenBot、仓库名 CopilotKit/openbot、镜像 ghcr.io/copilotkit/openbot-…）：机械改名会指向不存在的地址，改名与同步上游时都不动；它在产品里该删，剩余旧词报告的 --fail-on-any 照样报出"
+  },
+  {
+    "pattern": "(?i:copilotkit\\.ai/(?:[\\w.-]+/)*openbot[\\w.-]*(?:\\?[\\w.=&%-]*)?)",
+    "until": "upstream",
+    "reason": "上游自有地址（downloads.copilotkit.ai/…/OpenBot-…、dashboard.operations.copilotkit.ai/…/openbot，含查询串）：机械改名会指向不存在的地址，改名与同步上游时都不动；它在产品里该删，剩余旧词报告的 --fail-on-any 照样报出"
+  }
+]
