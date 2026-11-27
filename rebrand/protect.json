@@ -194,5 +194,11 @@
     "pattern": "(?i:copilotkit\\.ai/(?:[\\w.-]+/)*openbot[\\w.-]*(?:\\?[\\w.=&%-]*)?)",
     "until": "upstream",
     "reason": "上游自有地址（downloads.copilotkit.ai/…/OpenBot-…、dashboard.operations.copilotkit.ai/…/openbot，含查询串）：机械改名会指向不存在的地址，改名与同步上游时都不动；它在产品里该删，剩余旧词报告的 --fail-on-any 照样报出"
+  },
+  {
+    "text": "Copyright (c) 2026 CopilotKit",
+    "file": "xiongbao/shared/licence-paragraph.ts",
+    "until": "forever",
+    "reason": "许可证段（设计稿全局约束允许的唯一例外）：MIT 要求保留上游版权声明，生成的 THIRD-PARTY-NOTICES.md 开头取自这里，有测试守住"
   }
 ]
