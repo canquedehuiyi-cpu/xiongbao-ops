@@ -29,11 +29,19 @@
 | `THREAD-RECOVERY-REPORT.md` | 1 | 一次性的会话恢复报告（规则 `*-REPORT.md`） |
 | `TWO-TARGET-SYNC-REPORT.md` | 1 | 一次性的双目标同步报告（规则 `*-REPORT.md`） |
 | `MIGRATION-RECOVERY.md` | 1 | 迁移恢复记录（规则点名） |
+| `xiongbao/shared/fixtures/releases/provenance.sigstore.json` | 1 | 上游发版的签名证明，base64 解码后能看到上游仓库地址和镜像名（用户裁定排除；产品侧依赖它的用例在缺失时跳过） |
 | `archives/20261018/` | 219 | 2026-10-18 的旧仓库存档（39M，含旧词）（规则 `archives/`） |
 | `archives/ci-workflows/` | 2 | 退役的诊断工作流原文（规则 `archives/`） |
 | `archives/recovery-20261028/` | 178 | 2026-10-28 的恢复存档（规则 `archives/`） |
 
-合计排除 403 个；加上 `docs/` 的 232 个，整个导出共排除 635 个文件。其余目录（`xiongbao/`、`.github/`、根目录的 `README.md`、`CONTEXT.md`、`CLAUDE.md`、`.gitignore`）整体保留。
+合计排除 404 个；加上 `docs/` 的 232 个，整个导出共排除 636 个文件。其余目录（`xiongbao/`、`.github/`、根目录的 `README.md`、`CONTEXT.md`、`CLAUDE.md`、`.gitignore`）整体保留。
+
+另外按用户裁定，有两处按「路径 + 精确文本」放行，写在 manifest 的 `allow` 行里：
+
+- `xiongbao/biome.json` 的 `"@copilotkit/**"`；
+- `xiongbao/shared/licence-paragraph.ts` 的 `Copyright (c) 2026 CopilotKit`。
+
+每条只放行文件里唯一的那一处。
 
 <details><summary>archives/ 下的全部文件</summary>
 
