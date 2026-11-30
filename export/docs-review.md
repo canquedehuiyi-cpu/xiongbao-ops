@@ -29,12 +29,15 @@
 | `THREAD-RECOVERY-REPORT.md` | 1 | 一次性的会话恢复报告（规则 `*-REPORT.md`） |
 | `TWO-TARGET-SYNC-REPORT.md` | 1 | 一次性的双目标同步报告（规则 `*-REPORT.md`） |
 | `MIGRATION-RECOVERY.md` | 1 | 迁移恢复记录（规则点名） |
-| `xiongbao/shared/fixtures/releases/provenance.sigstore.json` | 1 | 上游发版的签名证明，base64 解码后能看到上游仓库地址和镜像名（用户裁定排除；产品侧依赖它的用例在缺失时跳过） |
+| `xiongbao/.github/` | 6 | 嵌套的工作流副本（`ci.yml`、`publish-release.yml`、`actions/test-shard/`、`CODEOWNERS`、`published-images.json`、PR 模板），看得出是从别处搬来的；新仓库只用根目录 `.github/` 下的工作流（用户裁定） |
+| `xiongbao/docs/delivery-acceptance-2026-11-23-deliverables.md` | 1 | 一次性的验收记录，链接指向旧仓库的 CI 记录（用户裁定） |
 | `archives/20261018/` | 219 | 2026-10-18 的旧仓库存档（39M，含旧词）（规则 `archives/`） |
 | `archives/ci-workflows/` | 2 | 退役的诊断工作流原文（规则 `archives/`） |
 | `archives/recovery-20261028/` | 178 | 2026-10-28 的恢复存档（规则 `archives/`） |
 
-合计排除 404 个；加上 `docs/` 的 232 个，整个导出共排除 636 个文件。其余目录（`xiongbao/`、`.github/`、根目录的 `README.md`、`CONTEXT.md`、`CLAUDE.md`、`.gitignore`）整体保留。
+合计排除 410 个；加上 `docs/` 的 232 个，整个导出共排除 642 个文件（按产品清理分支 `816e4a73a` 实算，与此一致）。其余目录（`xiongbao/` 除上面两项、根目录 `.github/`、根目录的 `README.md`、`CONTEXT.md`、`CLAUDE.md`、`.gitignore`）整体保留。
+
+`xiongbao/shared/fixtures/releases/provenance.sigstore.json` 曾经排除过，因为原件是上游发版的签名证明，解码后能看到上游仓库地址和镜像名。产品侧已经把它换成自造的占位夹具：明文与 base64 解码后都没有旧名，载荷里只有 `xiongbao-source.tar.gz` 和 `github.com/example/xiongbao`。所以现在**改为保留**，让依赖它的两个用例在新仓库里真正跑起来。万一原件回来，导出时的 base64 解码扫描会拦下。
 
 另外按用户裁定，有两处按「路径 + 精确文本」放行，写在 manifest 的 `allow` 行里：
 

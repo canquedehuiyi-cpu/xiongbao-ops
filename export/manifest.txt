@@ -17,7 +17,11 @@ listed docs/
 - archives/                     # 旧仓库的历史存档
 - *-REPORT.md                   # 根目录的恢复与同步报告（一次性记录）
 - MIGRATION-RECOVERY.md         # 迁移恢复记录（一次性记录）
-- xiongbao/shared/fixtures/releases/provenance.sigstore.json   # 上游发版的签名证明：base64 解码后是上游仓库地址与镜像名
+- xiongbao/.github/              # 嵌套的工作流副本，看得出是从别处搬来的；新仓库只用根目录 .github/ 下的工作流
+- xiongbao/docs/delivery-acceptance-2026-11-23-deliverables.md   # 一次性的验收记录，链接指向旧仓库的 CI 记录
+# xiongbao/shared/fixtures/releases/provenance.sigstore.json 曾在这里排除（原件是上游发版的签名证明）。
+# 产品侧已换成自造的占位夹具，明文与 base64 解码后都没有旧名，所以改为保留，让依赖它的两个用例真正跑；
+# 万一原件回来，导出时的 base64 解码扫描会拦下它。
 
 # ---- docs/：整目录排除 ----
 - docs/plans/                   # 实施计划（过程文件）

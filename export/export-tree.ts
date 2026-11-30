@@ -14,6 +14,8 @@ import { scanText } from "../rebrand/report";
  *
  *   bun export/export-tree.ts apply --manifest <manifest.txt> --dir <树>
  *     按去留清单删掉排除的文件；清单要求逐个登记的目录（`listed`）下有没登记的文件就退出 3，什么都不删。
+ *   bun export/export-tree.ts verify --manifest <manifest.txt> --dir <树>
+ *     复核：树里不剩任何按清单该排除的文件（不看 `.git/`），剩了就逐个列出并退出 2。
  *   bun export/export-tree.ts scan --manifest <manifest.txt> --dir <树>
  *     对整棵树跑验收搜索词，有命中就逐条列出并退出 1。清单里的 `allow` 登记按「路径 + 精确文本」放行。
  *
@@ -152,6 +154,17 @@ export function classify(files: readonly string[], manifest: Manifest) {
     else kept.push(file);
   }
   return { kept, excluded, unlisted };
+}
+
+/** `files` 里按清单该排除、却还在的文件。 */
+export function leftoverExcluded(
+  files: readonly string[],
+  manifest: Manifest,
+): string[] {
+  return files.filter((file) => {
+    const rule = decide(file, manifest.rules);
+    return rule !== undefined && !rule.keep;
+  });
 }
 
 /** 树里的所有文件（含符号链接，不跟进），相对树根、按字典序。 */
@@ -362,7 +375,7 @@ export function formatHits(hits: readonly Hit[]): string {
 }
 
 const USAGE =
-  "用法: bun export/export-tree.ts apply --manifest <manifest.txt> --dir <树> | scan --manifest <manifest.txt> --dir <树>";
+  "用法: bun export/export-tree.ts apply|verify|scan --manifest <manifest.txt> --dir <树>";
 
 function fail(message: string, code = 2): never {
   process.stderr.write(`${message}\n`);
@@ -399,6 +412,18 @@ function main() {
         )
         .join("\n")}\n`,
     );
+  } else if (command === "verify") {
+    const dir = option(rest, "--dir");
+    const manifest = parseManifest(
+      readFileSync(option(rest, "--manifest"), "utf8"),
+    );
+    const files = listFiles(dir).filter(
+      (file) => file !== ".git" && !file.startsWith(".git/"),
+    );
+    const left = leftoverExcluded(files, manifest);
+    if (left.length > 0)
+      fail(`${left.length} 个该排除的文件还在导出树里：\n${left.join("\n")}`);
+    process.stdout.write("复核：该排除的文件都不在导出树里\n");
   } else if (command === "scan") {
     const dir = option(rest, "--dir");
     const manifest = parseManifest(

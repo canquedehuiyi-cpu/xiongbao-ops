@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import {
   classify,
   encodedHits,
+  leftoverExcluded,
   parseManifest,
   patternToRegExp,
 } from "./export-tree";
@@ -93,6 +94,9 @@ const CLEAN: Record<string, string> = {
     'import { CopilotChat } from "@copilotkit/react-core";\nexport const chat = CopilotChat;\n',
   "xiongbao/LICENSE": "MIT License\n\nCopyright (c) 2026 熊宝\n",
   "docs/decisions/0001-组团流水线的执行通道.md": "# 决策\n",
+  // 根目录的工作流留着；嵌套在 xiongbao/ 下的那份副本要排除。
+  ".github/workflows/ci.yml": "name: ci\n",
+  "xiongbao/docs/releasing.md": "# 发版\n",
   // 真实清单里登记放行的两处：依赖分组里的包通配与许可证版权行。
   "xiongbao/biome.json": BIOME,
   "xiongbao/shared/licence-paragraph.ts": LICENCE,
@@ -138,6 +142,13 @@ describe("export-clean-repo.sh", () => {
     put("docs/superpowers/notes.md", "# 过程\n");
     put("docs/specs/2026-11-24-full-rebrand.md", "OpenBot\n");
     put("docs/specs/2026-11-24-full-rebrand-recon.md", "OpenBot\n");
+    put("xiongbao/.github/workflows/ci.yml", "name: copy\n");
+    put("xiongbao/.github/actions/test-shard/action.yml", "name: shard\n");
+    put("xiongbao/.github/published-images.json", "[]\n");
+    put(
+      "xiongbao/docs/delivery-acceptance-2026-11-23-deliverables.md",
+      "# 验收记录\n",
+    );
     commit();
     const result = run();
     expect(result.err).toBe("");
@@ -153,8 +164,12 @@ describe("export-clean-repo.sh", () => {
       "docs/plans",
       "docs/superpowers",
       "docs/specs",
+      "xiongbao/.github",
+      "xiongbao/docs/delivery-acceptance-2026-11-23-deliverables.md",
     ])
       expect(existsSync(join(out, gone))).toBe(false);
+    expect(existsSync(join(out, ".github/workflows/ci.yml"))).toBe(true);
+    expect(existsSync(join(out, "xiongbao/docs/releasing.md"))).toBe(true);
   });
 
   test("output is a single commit by the given author", () => {
@@ -259,21 +274,28 @@ describe("allow and encoded content", () => {
     expect(result.err).toContain("[编码] copilotkit");
   });
 
-  test("the upstream signing attestation is excluded", () => {
-    const statement = JSON.stringify({
-      subject: [{ name: "ghcr.io/copilotkit/x" }],
-    });
-    put(
-      "xiongbao/shared/fixtures/releases/provenance.sigstore.json",
-      `{"payload":"${Buffer.from(statement).toString("base64")}"}\n`,
-    );
+  // 发版证明夹具不再排除：干净的就带进新仓库，让用它的用例真正跑；藏着旧名的照样被解码扫描拦下。
+  const ATTESTATION =
+    "xiongbao/shared/fixtures/releases/provenance.sigstore.json";
+  const attestation = (name: string) =>
+    `{"payload":"${Buffer.from(JSON.stringify({ subject: [{ name }] })).toString("base64")}"}\n`;
+
+  test("a clean release attestation fixture is exported", () => {
+    put(ATTESTATION, attestation("xiongbao-source.tar.gz"));
     commit();
     const result = run();
     expect(result.err).toBe("");
     expect(result.code).toBe(0);
-    expect(existsSync(join(out, "xiongbao/shared/fixtures/releases"))).toBe(
-      false,
-    );
+    expect(existsSync(join(out, ATTESTATION))).toBe(true);
+  });
+
+  test("a release attestation fixture hiding an old name blocks the export", () => {
+    put(ATTESTATION, attestation("ghcr.io/copilotkit/x"));
+    commit();
+    const result = run();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain(`${ATTESTATION}:1: [编码] copilotkit`);
+    expect(existsSync(out)).toBe(false);
   });
 
   test("encoded words are found at the tail, unpadded and nested", () => {
@@ -336,6 +358,60 @@ describe("manifest", () => {
     expect(patternToRegExp("docs/**/*.png").test("docs/a/b/c.png")).toBe(true);
     expect(patternToRegExp("docs/**/*.png").test("docs/c.png")).toBe(true);
     expect(patternToRegExp("docs/*.png").test("docs/a/c.png")).toBe(false);
+  });
+
+  test("the real manifest excludes what the user named and keeps the rest", () => {
+    const manifest = parseManifest(
+      readFileSync(join(import.meta.dir, "manifest.txt"), "utf8"),
+    );
+    const gone = [
+      "archives/20261018/a.zip",
+      "CLOUD-SOURCE-RECOVERY-REPORT.md",
+      "MIGRATION-RECOVERY.md",
+      "docs/plans/2026-11-24-full-rebrand.md",
+      "docs/superpowers/notes.md",
+      "docs/specs/2026-11-24-full-rebrand.md",
+      "docs/specs/2026-11-24-full-rebrand-recon.md",
+      "docs/acceptance/STORIES.md",
+      "xiongbao/.github/workflows/ci.yml",
+      "xiongbao/.github/workflows/publish-release.yml",
+      "xiongbao/.github/actions/test-shard/action.yml",
+      "xiongbao/.github/CODEOWNERS",
+      "xiongbao/.github/published-images.json",
+      "xiongbao/docs/delivery-acceptance-2026-11-23-deliverables.md",
+    ];
+    const kept = [
+      ".github/workflows/ci.yml",
+      ".github/workflows/release.yml",
+      "xiongbao/docs/releasing.md",
+      "xiongbao/shared/fixtures/releases/provenance.sigstore.json",
+      "xiongbao/scripts/test-floor.test.ts",
+      "README.md",
+    ];
+    expect(leftoverExcluded([...gone, ...kept], manifest)).toEqual(gone);
+  });
+
+  test("verify names an excluded file left in a tree", () => {
+    const tree = join(work, "tree");
+    mkdirSync(join(tree, "xiongbao/.github/workflows"), { recursive: true });
+    mkdirSync(join(tree, ".git"));
+    writeFileSync(join(tree, "xiongbao/.github/workflows/ci.yml"), "x");
+    writeFileSync(join(tree, "README.md"), "x");
+    writeFileSync(join(tree, ".git/HEAD"), "x");
+    const result = Bun.spawnSync([
+      "bun",
+      join(import.meta.dir, "export-tree.ts"),
+      "verify",
+      "--manifest",
+      join(import.meta.dir, "manifest.txt"),
+      "--dir",
+      tree,
+    ]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr.toString()).toContain(
+      "xiongbao/.github/workflows/ci.yml",
+    );
+    expect(result.stderr.toString()).not.toContain("README.md");
   });
 
   test("the real manifest parses", () => {
