@@ -6,7 +6,8 @@
 #
 # 1. 取旧仓库 <ref> 的树（git archive，只有被跟踪的文件，没有历史），解到临时目录；
 # 2. 按去留清单删掉排除的文件；清单要求逐个登记的目录（docs/）下有漏登记的文件就退出 3；
-# 3. 对剩下的树跑验收搜索词（export-tree.ts scan），有命中就逐条列出、退出 1；
+# 3. 对剩下的树跑验收搜索词（export-tree.ts scan，连 base64 串解码后的内容一起查），有命中就逐条列出、退出 1；
+#    清单里 allow 登记的「路径 + 精确文本」放行；
 # 4. 全部通过才建 <输出目录>：git init（分支 main），以参数给的作者与提交者做唯一一个提交。
 #
 # 作者名与邮箱只从参数来：脚本不读也不写任何 git 身份配置，环境里的 GIT_AUTHOR_* / GIT_COMMITTER_* 被参数覆盖。
@@ -81,7 +82,7 @@ count="$(find "$staging" \( -type f -o -type l \) | wc -l | tr -d ' ')"
 bytes="$(find "$staging" \( -type f -o -type l \) -printf '%s\n' | awk '{ s += $1 } END { print s + 0 }')"
 echo "导出树：$count 个文件，$bytes 字节"
 
-if ! bun "$here/export-tree.ts" scan --dir "$staging"; then
+if ! bun "$here/export-tree.ts" scan --manifest "$manifest" --dir "$staging"; then
   echo "验收搜索词有命中，没有建仓库：$out" >&2
   exit 1
 fi

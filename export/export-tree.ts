@@ -14,14 +14,18 @@ import { scanText } from "../rebrand/report";
  *
  *   bun export/export-tree.ts apply --manifest <manifest.txt> --dir <树>
  *     按去留清单删掉排除的文件；清单要求逐个登记的目录（`listed`）下有没登记的文件就退出 3，什么都不删。
- *   bun export/export-tree.ts scan --dir <树>
- *     对整棵树跑验收搜索词，有命中就逐条列出并退出 1。
+ *   bun export/export-tree.ts scan --manifest <manifest.txt> --dir <树>
+ *     对整棵树跑验收搜索词，有命中就逐条列出并退出 1。清单里的 `allow` 登记按「路径 + 精确文本」放行。
  *
  * 验收搜索词与放行规则（计划「Global Constraints」）：不分大小写搜 openbot|open-bot|open_bot|open.bot|copilotkit；
  * 放行只有依赖声明（package.json 的依赖名、bun.lock、导入路径里的 @copilotkit/）与许可证文件里
  * `Copyright (c) 2026 CopilotKit` 加 MIT 原文。逐行判定复用 rebrand/report.ts 的 scanText（R4 护栏的同一套放行），
  * 但不走 findLeftovers：它跳过 SKIP_PATHS 与品牌护栏路径、按保护清单放行 forever 条目，而导出出去的每个文件
- * 都进新仓库，一个都不能不看，保护清单在这里也不算放行。另外比 R4 多查两样：文件路径本身，以及二进制文件的原始字节。
+ * 都进新仓库，一个都不能不看，保护清单在这里也不算放行。另外比 R4 多查三样：文件路径本身、二进制文件的原始字节，
+ * 以及看起来像 base64 的长串解码之后的内容（见 {@link encodedHits}）。
+ *
+ * 用户另外裁定（计划第 476 行的口径）：依赖引用与许可证段可以放行，但只按「路径 + 精确文本」逐处登记，
+ * 写在清单的 `allow` 行里。登记的文本在该文件里必须恰好出现一次；同一文件里别的命中照样拦。
  */
 
 const ANY_WORD = /openbot|open-bot|open_bot|open\.bot|copilotkit/i;
@@ -36,10 +40,19 @@ export type Rule = {
   line: number;
 };
 
+/** 一处放行：`file` 里恰好一处 `text`（单行、逐字）里的命中不算。 */
+export type Allow = {
+  file: string;
+  text: string;
+  /** 清单里的行号，报告用。 */
+  line: number;
+};
+
 export type Manifest = {
   rules: Rule[];
   /** 这些目录下的每个文件都必须被某条规则命中（逐文件去留清单），以 `/` 结尾。 */
   listed: string[];
+  allows: Allow[];
 };
 
 export type Hit = {
@@ -47,7 +60,7 @@ export type Hit = {
   /** 0 表示命中不在某一行：文件路径本身或二进制文件。 */
   line: number;
   word: string;
-  kind: "文本" | "路径" | "二进制";
+  kind: "文本" | "路径" | "二进制" | "编码" | "登记";
   text: string;
 };
 
@@ -56,12 +69,28 @@ export type Hit = {
  *   - <模式>      排除
  *   + <模式>      保留
  *   listed <目录>/  该目录下每个文件都要被某条规则命中
+ *   allow <路径> <精确文本>  放行该文件里恰好一处的这段文本；文本是路径之后到行尾的全部内容（去掉首尾空白），
+ *                           原样比对，所以这一行不能带注释
  * 多条规则命中同一文件时最后一条说了算（与 .gitignore 相同）；一条都不命中的文件保留。
  */
 export function parseManifest(text: string): Manifest {
   const rules: Rule[] = [];
   const listed: string[] = [];
+  const allows: Allow[] = [];
   text.split("\n").forEach((raw, index) => {
+    const allow = /^allow\s+(\S+)\s+(\S.*?)\s*$/.exec(raw.trim());
+    if (allow) {
+      allows.push({
+        file: allow[1] as string,
+        text: allow[2] as string,
+        line: index + 1,
+      });
+      return;
+    }
+    if (/^allow\b/.test(raw.trim()))
+      throw new Error(
+        `manifest 第 ${index + 1} 行：allow 后要跟路径和精确文本`,
+      );
     const body = raw.replace(/(^|\s)#.*$/, "").trim();
     if (body === "") return;
     const match = /^([+-]|listed)\s+(\S+)$/.exec(body);
@@ -76,7 +105,7 @@ export function parseManifest(text: string): Manifest {
       listed.push(pattern);
     } else rules.push({ keep: op === "+", pattern, line: index + 1 });
   });
-  return { rules, listed };
+  return { rules, listed, allows };
 }
 
 const escapeRegExp = (text: string) =>
@@ -154,9 +183,111 @@ function pruneEmpty(dir: string, isRoot = true): boolean {
 /** bun.lock 整个是依赖声明：只放行依赖名所在的 copilotkit 族，openbot 族照常算命中。 */
 const isLockfile = (file: string) => /(?:^|\/)bun\.lock$/.test(file);
 
-/** 对一棵树逐文件查验收搜索词。`files` 相对 `root`。 */
-export function scanTree(root: string, files: readonly string[]): Hit[] {
+/**
+ * 看起来像 base64 的串：标准与 URL 安全两种字母表，至少 {@link MIN_ENCODED} 个字符，可带结尾的 `=`。
+ *
+ * 阈值 10：最短的搜索词 openbot 单独编码是 10 个有效字符（`b3BlbmJvdA`），再短的串装不下任何一个搜索词，
+ * 不必解码。阈值只决定解码多少串，不决定误伤：只有解码结果里真的出现搜索词才拦。随机串解码后恰好拼出
+ * 某个 7 字节的词（不分大小写）的概率每个位置约 (2/256)^7 ≈ 2^-49，整棵树加起来也可以忽略。
+ */
+const MIN_ENCODED = 10;
+const ENCODED_RUN = new RegExp(`[A-Za-z0-9+/_-]{${MIN_ENCODED},}={0,2}`, "g");
+/** 解码出来的内容里可能还套着一层编码（证明文件里的证书、载荷），最多再往下解两层。 */
+const MAX_DEPTH = 3;
+
+/** 串的前面可能沾着不属于编码的字母（`key=…` 之类），按 0–3 个字符的四种起点各解一次。 */
+function decodings(run: string): string[] {
+  const body = run.replace(/=+$/, "").replaceAll("-", "+").replaceAll("_", "/");
+  const out: string[] = [];
+  for (
+    let offset = 0;
+    offset < 4 && body.length - offset >= MIN_ENCODED;
+    offset++
+  ) {
+    // 不补 `=`、不截尾：Buffer 照样解出最后不满 4 个字符的那一组，词落在串尾也不漏。
+    out.push(Buffer.from(body.slice(offset), "base64").toString("latin1"));
+  }
+  return out;
+}
+
+/** `text` 里的编码串逐个解码（可嵌套），返回每个解码后含搜索词的串：起点、串长与命中的词和上下文。 */
+export function encodedHits(
+  text: string,
+  depth = 1,
+): Array<{ index: number; length: number; word: string; context: string }> {
+  const found: Array<{
+    index: number;
+    length: number;
+    word: string;
+    context: string;
+  }> = [];
+  for (const match of text.matchAll(ENCODED_RUN)) {
+    const run = match[0];
+    let hit: { word: string; context: string } | undefined;
+    for (const decoded of decodings(run)) {
+      const word = ANY_WORD.exec(decoded);
+      if (word) {
+        const at = word.index;
+        hit = {
+          word: word[0],
+          context: decoded
+            .slice(Math.max(0, at - 30), at + word[0].length + 30)
+            .replace(/[^\x20-\x7e]/g, "."),
+        };
+        break;
+      }
+      if (depth < MAX_DEPTH) {
+        const inner = encodedHits(decoded, depth + 1)[0];
+        if (inner) {
+          hit = { word: inner.word, context: `（再解一层）${inner.context}` };
+          break;
+        }
+      }
+    }
+    if (hit)
+      found.push({ index: match.index ?? 0, length: run.length, ...hit });
+  }
+  return found;
+}
+
+/** 把登记过的那一处换成等长的空格：只放行它，同一文件里别处照常查。返回替换后的文本与没对上的登记。 */
+export function maskAllowed(
+  text: string,
+  allows: readonly Allow[],
+): { text: string; problems: Array<{ allow: Allow; count: number }> } {
+  let out = text;
+  const problems: Array<{ allow: Allow; count: number }> = [];
+  for (const allow of allows) {
+    const count = out.split(allow.text).length - 1;
+    if (count !== 1) {
+      problems.push({ allow, count });
+      continue;
+    }
+    out = out.replace(allow.text, " ".repeat(allow.text.length));
+  }
+  return { text: out, problems };
+}
+
+const lineAt = (text: string, index: number) =>
+  text.slice(0, index).split("\n").length;
+
+/** 对一棵树逐文件查验收搜索词。`files` 相对 `root`；`allows` 是清单里的放行登记。 */
+export function scanTree(
+  root: string,
+  files: readonly string[],
+  allows: readonly Allow[] = [],
+): Hit[] {
   const hits: Hit[] = [];
+  const present = new Set(files);
+  for (const allow of allows)
+    if (!present.has(allow.file))
+      hits.push({
+        file: allow.file,
+        line: 0,
+        word: "-",
+        kind: "登记",
+        text: `manifest 第 ${allow.line} 行的放行登记指向的文件不在导出树里`,
+      });
   for (const file of files) {
     for (const match of file.matchAll(ANY_WORD_GLOBAL))
       hits.push({ file, line: 0, word: match[0], kind: "路径", text: file });
@@ -174,9 +305,37 @@ export function scanTree(root: string, files: readonly string[]): Hit[] {
           kind: "二进制",
           text: `二进制文件里有 ${raw.match(ANY_WORD_GLOBAL)?.length ?? 1} 处`,
         });
+      for (const encoded of encodedHits(raw))
+        hits.push({
+          file,
+          line: 0,
+          word: encoded.word,
+          kind: "编码",
+          text: `二进制文件第 ${encoded.index} 字节起的 ${encoded.length} 个字符解码后：${encoded.context}`,
+        });
       continue;
     }
-    const text = buffer.toString("utf8");
+    const masked = maskAllowed(
+      buffer.toString("utf8"),
+      allows.filter((allow) => allow.file === file),
+    );
+    for (const { allow, count } of masked.problems)
+      hits.push({
+        file,
+        line: 0,
+        word: "-",
+        kind: "登记",
+        text: `manifest 第 ${allow.line} 行的放行文本在文件里出现 ${count} 次，要恰好 1 次：${allow.text}`,
+      });
+    const text = masked.text;
+    for (const encoded of encodedHits(text))
+      hits.push({
+        file,
+        line: lineAt(text, encoded.index),
+        word: encoded.word,
+        kind: "编码",
+        text: `${encoded.length} 个字符的编码串解码后：${encoded.context}`,
+      });
     if (!ANY_WORD.test(text)) continue;
     const lines = text.split("\n");
     for (const found of scanText(file, text, NOTHING)) {
@@ -203,7 +362,7 @@ export function formatHits(hits: readonly Hit[]): string {
 }
 
 const USAGE =
-  "用法: bun export/export-tree.ts apply --manifest <manifest.txt> --dir <树> | scan --dir <树>";
+  "用法: bun export/export-tree.ts apply --manifest <manifest.txt> --dir <树> | scan --manifest <manifest.txt> --dir <树>";
 
 function fail(message: string, code = 2): never {
   process.stderr.write(`${message}\n`);
@@ -242,7 +401,10 @@ function main() {
     );
   } else if (command === "scan") {
     const dir = option(rest, "--dir");
-    const hits = scanTree(dir, listFiles(dir));
+    const manifest = parseManifest(
+      readFileSync(option(rest, "--manifest"), "utf8"),
+    );
+    const hits = scanTree(dir, listFiles(dir), manifest.allows);
     if (hits.length > 0) {
       process.stderr.write(
         `验收搜索词有 ${hits.length} 处命中，不导出：\n${formatHits(hits)}\n`,

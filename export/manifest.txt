@@ -4,6 +4,8 @@
 #   - <模式>        排除
 #   + <模式>        保留
 #   listed <目录>/  该目录下每个文件都必须被某条规则命中，漏登记的文件让导出直接失败（退出 3）
+#   allow <路径> <精确文本>  放行该文件里恰好一处的这段文本（用户裁定：依赖引用与许可证段按「路径 + 精确文本」逐处放行）。
+#                    文本是路径之后到行尾的全部内容，逐字比对，这一行不能带注释；文本在文件里不是恰好一次就拦下导出。
 # 多条规则命中同一文件时最后一条说了算；一条都不命中的文件保留。
 # 模式：以 / 结尾的是目录；* 不跨 /，** 跨任意层；含 /（包括结尾的）的从仓库根起算，不含 / 的在任意层级按文件名匹配。
 # 路径一律相对产品仓库根（含 xiongbao/、docs/ 的那一层）。
@@ -15,6 +17,7 @@ listed docs/
 - archives/                     # 旧仓库的历史存档
 - *-REPORT.md                   # 根目录的恢复与同步报告（一次性记录）
 - MIGRATION-RECOVERY.md         # 迁移恢复记录（一次性记录）
+- xiongbao/shared/fixtures/releases/provenance.sigstore.json   # 上游发版的签名证明：base64 解码后是上游仓库地址与镜像名
 
 # ---- docs/：整目录排除 ----
 - docs/plans/                   # 实施计划（过程文件）
@@ -77,3 +80,9 @@ listed docs/
 - docs/specs/2026-11-25-borrowed-improvements.md
 + docs/specs/2026-11-27-settings-consolidation-design.md
 + docs/specs/assets/2026-11-14-chat-workbench-mock.html
+
+# ---- 放行登记（路径 + 精确文本，每条只放行文件里唯一的那一处）----
+# biome 的依赖分组规则里的依赖包通配
+allow xiongbao/biome.json "@copilotkit/**"
+# 随代码分发的 MIT 许可证版权行
+allow xiongbao/shared/licence-paragraph.ts Copyright (c) 2026 CopilotKit

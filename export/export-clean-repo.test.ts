@@ -9,7 +9,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { classify, parseManifest, patternToRegExp } from "./export-tree";
+import {
+  classify,
+  encodedHits,
+  parseManifest,
+  patternToRegExp,
+} from "./export-tree";
 
 /*
  * 夹具：一个假的旧仓库（main 上一个提交），按真实的 manifest.txt 导出到临时目录。
@@ -71,7 +76,11 @@ const run = (extra: string[] = []) => {
   };
 };
 
-/** 一棵干净的树：每个文件都过得了验收搜索词。 */
+const BIOME = `{\n  "groups": [\n    "@copilotkit/**",\n    "drizzle-orm"\n  ]\n}\n`;
+const LICENCE =
+  "export const LICENCE_PARAGRAPH = `MIT License\n\nCopyright (c) 2026 CopilotKit\n\nPermission is hereby granted.\n`;\n";
+
+/** 一棵干净的树：每个文件都过得了验收搜索词（登记放行的两处除外）。 */
 const CLEAN: Record<string, string> = {
   "README.md": "# 熊宝\n",
   "CONTEXT.md": "# 术语表\n",
@@ -84,6 +93,17 @@ const CLEAN: Record<string, string> = {
     'import { CopilotChat } from "@copilotkit/react-core";\nexport const chat = CopilotChat;\n',
   "xiongbao/LICENSE": "MIT License\n\nCopyright (c) 2026 熊宝\n",
   "docs/decisions/0001-组团流水线的执行通道.md": "# 决策\n",
+  // 真实清单里登记放行的两处：依赖分组里的包通配与许可证版权行。
+  "xiongbao/biome.json": BIOME,
+  "xiongbao/shared/licence-paragraph.ts": LICENCE,
+  // 干净的编码串与长标识符：解码后没有搜索词，不该误伤。
+  "xiongbao/shared/fixtures/clean-encoded.json": `${JSON.stringify({
+    payload: Buffer.from('{"subject":"ghcr.io/xiongbao/server"}').toString(
+      "base64",
+    ),
+    digest: "b896cbbfbd354cbd5593b4baec9a9215d5ca5a50d071d59de2cc4e1efe482fd9",
+    name: "a_rather_long_identifier_with-dashes/and/slashes",
+  })}\n`,
 };
 
 beforeEach(() => {
@@ -180,6 +200,102 @@ describe("export-clean-repo.sh", () => {
   });
 });
 
+describe("allow and encoded content", () => {
+  test("a registered path and exact text let that line through", () => {
+    commit();
+    const result = run();
+    expect(result.err).toBe("");
+    expect(result.code).toBe(0);
+  });
+
+  test("another hit in a file with a registered text is still blocked", () => {
+    put(
+      "xiongbao/biome.json",
+      BIOME.replace('"drizzle-orm"', '"drizzle-orm",\n    "copilotkit-extra"'),
+    );
+    commit();
+    const result = run();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("xiongbao/biome.json:5");
+    expect(result.err).not.toContain("xiongbao/biome.json:3");
+    expect(existsSync(out)).toBe(false);
+  });
+
+  test("a registered text that appears twice lets neither through", () => {
+    put(
+      "xiongbao/biome.json",
+      BIOME.replace('"drizzle-orm"', '"@copilotkit/**"'),
+    );
+    commit();
+    const result = run();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("出现 2 次");
+    expect(result.err).toContain("xiongbao/biome.json:3");
+    expect(result.err).toContain("xiongbao/biome.json:4");
+  });
+
+  test("a registered file missing from the export is reported", () => {
+    commit();
+    git(old, "rm", "-q", "xiongbao/shared/licence-paragraph.ts");
+    git(old, "commit", "-q", "-m", "drop");
+    const result = run();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("xiongbao/shared/licence-paragraph.ts");
+    expect(result.err).toContain("不在导出树里");
+  });
+
+  test("a word hidden in base64 blocks the export", () => {
+    const statement = JSON.stringify({
+      subject: [{ name: "ghcr.io/copilotkit/x" }],
+    });
+    put(
+      "xiongbao/shared/fixtures/attestation.json",
+      `{\n  "payload": "${Buffer.from(statement).toString("base64")}"\n}\n`,
+    );
+    commit();
+    const result = run();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("xiongbao/shared/fixtures/attestation.json:2");
+    expect(result.err).toContain("[编码] copilotkit");
+  });
+
+  test("the upstream signing attestation is excluded", () => {
+    const statement = JSON.stringify({
+      subject: [{ name: "ghcr.io/copilotkit/x" }],
+    });
+    put(
+      "xiongbao/shared/fixtures/releases/provenance.sigstore.json",
+      `{"payload":"${Buffer.from(statement).toString("base64")}"}\n`,
+    );
+    commit();
+    const result = run();
+    expect(result.err).toBe("");
+    expect(result.code).toBe(0);
+    expect(existsSync(join(out, "xiongbao/shared/fixtures/releases"))).toBe(
+      false,
+    );
+  });
+
+  test("encoded words are found at the tail, unpadded and nested", () => {
+    const b64 = (text: string) => Buffer.from(text).toString("base64");
+    // 最短的词单独编码、去掉 `=`：10 个字符，正好是阈值。
+    expect(encodedHits(b64("openbot").replace(/=+$/, ""))[0]?.word).toBe(
+      "openbot",
+    );
+    // 前面沾着不属于编码的字母（起点错开 1 个字符）。
+    expect(encodedHits(`k${b64("an open_bot here")}`)[0]?.word).toBe(
+      "open_bot",
+    );
+    // 编码里再套一层编码。
+    expect(
+      encodedHits(
+        b64(JSON.stringify({ inner: b64("github.com/x/open.bot") })),
+      )[0]?.word,
+    ).toBe("open.bot");
+    expect(encodedHits(b64("熊宝的发版证明，没有旧词"))).toEqual([]);
+  });
+});
+
 describe("manifest", () => {
   test("the last matching rule wins and unmatched files are kept", () => {
     const manifest = parseManifest(
@@ -226,6 +342,10 @@ describe("manifest", () => {
     const text = readFileSync(join(import.meta.dir, "manifest.txt"), "utf8");
     const manifest = parseManifest(text);
     expect(manifest.listed).toEqual(["docs/"]);
+    expect(manifest.allows.map(({ file, text }) => [file, text])).toEqual([
+      ["xiongbao/biome.json", '"@copilotkit/**"'],
+      ["xiongbao/shared/licence-paragraph.ts", "Copyright (c) 2026 CopilotKit"],
+    ]);
     expect(manifest.rules.length).toBeGreaterThan(0);
   });
 });
