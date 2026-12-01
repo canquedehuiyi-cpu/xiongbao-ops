@@ -29,6 +29,7 @@
 | 20 招入外部智能体（Codex、Claude Code）真机验收 | 待做 | 需要服务器 `v0.2.15` 和设备端 `device-v0.2.15-rc.1`（预发布，由你推标签）；Windows 一台为主，macOS 可选，见第 20 节 |
 | 21 v0.2.16 改名升级（京东云） | 服务器已升级（2026-11-27） | 发布 `v0.2.16` 并同步到京东云仓库后，在服务器上按第 21 节逐步执行并回报。2026-11-27 01:37 京东云升级完成：改名前备份 `pre-rebrand-20261127T013735Z.dump`，重新加密凭据 4 条，超级用户与库改名为 `xiongbao`，第 ⑤ 步服务器上的核对通过（浏览器核对、设备端重装与两天观察以用户回报为准）；设备端重装 `device-v0.2.16` |
 | 22 v0.2.17 升级（京东云） | 待做 | v0.2.16 观察两天正常、设备端在 v0.2.16 之后；发布 `v0.2.17` 并同步到京东云仓库，在服务器上按第 22 节逐步执行并回报；稳定后做 22.⑦ 清理 |
+| 23 v0.2.18-rc.1 升级（京东云） | 待执行 | 新仓库发的第一个版本，只能从 v0.2.17 升，带迁移 `0002_model_last_test`（只加可空列），设备端不用升。发布记录在新仓库 Release（提交 `0a16ab0`，GHCR `3240f07f…`）；京东云镜像 `33282c04…` 已由补同步拷过去并核对（就是 GHCR 清单里的 linux/amd64）。在服务器上按第 23 节逐步执行并回报，观察两天后做 23.6 清理 |
 
 ## 1. 把 `main` 设为默认分支
 
@@ -1567,3 +1568,646 @@ SQL
 应打印「已撤掉 0001_memory_corrections，迁移记录已放回：222 条。」，然后换回 v0.2.16。用第 ③ 步的第一条命令等它起来，再登录网页、打开历史对话核对。v0.2.16 起来时迁移记录是它自己的 222 条，什么都不用迁；留下的那张 `drizzle.__drizzle_migrations_before_baseline` 表不影响 v0.2.16，下次再升级 v0.2.17 时会重新核对、重新接管。
 
 万一换回之后 v0.2.16 没起来：先不要做别的，把 `docker logs xiongbao 2>&1 | tail -n 60` 的输出发给 Claude。数据库仍在原来的卷上，`xiongbao-v0217-stopped` 也还在。
+
+## 23. v0.2.18-rc.1 升级（京东云交付容器，从 v0.2.17）
+
+v0.2.18-rc.1 是产品搬到新仓库 `canquedehuiyi-cpu/xiongbao` 之后发的第一个版本（预发布）：GHCR 镜像和发布记录 `container-images.json` 换到了新仓库（京东云仓库里的镜像名照旧），设置页整理成七个话题、管理后台并进设置，另带一条数据库迁移和 v0.2.17 验收时发现的几处修复。**只能从 v0.2.17 升级**（发布策略 `fromVersions` 只有 `v0.2.17`）。依据是 CHANGELOG 的 `## 0.2.18`。
+
+- **带一条只加可空列的迁移 `0002_model_last_test`**，第一次启动时自动执行：`model_registry` 加 `last_test_at`、`last_test_ok`、`last_test_status`、`last_test_reason` 四个可空列和一条长度约束，不改已有数据，不需要手工操作。迁移器不逐条打印迁移名，有没有执行看 23.4 的迁移记录。
+- **回到 v0.2.17 不用撤迁移**（和 v0.2.17 那次不一样）：换回 v0.2.17 的容器、用原来的卷即可，这四列留在库里不影响 v0.2.17，以后再升回来也不会重跑这条迁移（CHANGELOG 0.2.18；`0002_model_last_test.sql` 头注释里的「回滚：」也只是删掉这一条约束和四列）。所以回滚 A 只是换容器。
+- **发布策略写的恢复方式是 `restore-backup`**：23.2 在升级前用 `pg_dump` 做一份备份，只有升级后数据出了问题（回滚 B）才用它。
+- **设备端不用升**：这一版没有改设备端和服务器之间的约定，现有设备端照常连得上。
+- **env 文件里的 `TENANT_PACKAGE_DIR`**：现在的容器带着一个不是 `../examples/xiongbao` 的值（指向旧的示例目录）。这一版还兼容（旧目录不存在时自动改用 `../examples/xiongbao`，日志提示一句 `Update TENANT_PACKAGE_DIR`），下一版就会启动失败，所以这次在 23.1 把这一行删掉（不写就是默认的 `../examples/xiongbao`）。
+- **v0.2.16 之前前缀的配置名**（22.① 查过的那个旧前缀）这一版起直接不读、等于没设，也不再点名拒绝。v0.2.17 能跑说明已经没有了，23.1 再确认一次。
+- **设置页和管理后台的地址变了**，旧地址（书签、授权回跳地址）都会转到新位置。升级后把已经开着的网页刷新一次。
+- 这台服务器的现状：运行着 v0.2.17（第 22 节），用的是内置数据库；停着的 `xiongbao-v0216-rollback` 和 `/opt/xiongbao/upgrade-v0.2.17` 是**用户要求保留的，这一节没有任何命令删或改它们**（23.0 只读一下第 22 节记下的镜像名）。另外，22.9 的回滚 B（回到 v0.2.16）是按 v0.2.17 的库写的，升到 v0.2.18 之后不能原样用，要回 v0.2.16 先问 Claude。
+- 停服时间：23.2 的备份在服务运行时做，不停服（库在 2026-11-24 摸底时约 107 MB，一两分钟内做完）；迁移只加列，几秒；网站中断约 2 分钟（主要是容器起停）。
+
+下面的命令都在京东云服务器上以 root 执行，原样复制即可。网页终端断开也没关系：每一步要用的东西都存在 `/opt/xiongbao/upgrade-v0.2.18`（`chmod 700`）里，重连后从断开的那一步接着做。命令里不含任何口令或密钥，输出里也不会打印（配置只打印名字或「是不是默认值」，不打印值）。
+
+前提：
+
+- `v0.2.18-rc.1` 的发布流水线成功，发布记录 `container-images.json` 已传到新仓库的 Release。这次发布时没有同步到京东云（发布记录里只有 GHCR 那一份），之后由「补同步镜像到自有仓库」把镜像拷到了京东云仓库并回读核对过（发布后由 Claude 确认，**这次已确认**）。补同步不改 Release，所以京东云镜像的引用不在发布记录里，下面的命令直接写着它，23.0 第 3 步再核对它就是这次发布的 linux/amd64 镜像：
+  - 京东云：`xiongbao-work-cn-north-1.jcr.service.jdcloud.com/xiongbao@sha256:33282c04e533d0bedde510922344553a1c7c041855e18615961567d6d2963e13`（linux/amd64 平台清单）
+  - GHCR：`ghcr.io/canquedehuiyi-cpu/xiongbao@sha256:3240f07f72db720e78cd9f7a077dca28c8b57a695afd9d517f0ceb867c7ef39a`（多平台清单，构建自提交 `0a16ab01272ccb942f7df16804a2cb1ce1298d50`）
+- v0.2.17 已经稳定运行（第 22 节做完）。
+
+### 23.0 准备：下载发布记录并核对、核对京东云镜像与 GHCR 是同一次构建、看盘空间、按 digest 拉新镜像
+
+1. 下载 v0.2.18-rc.1 的发布记录 `container-images.json`（新仓库）：
+
+<!-- v0218:fetch:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  mkdir -p "$D"
+  chmod 700 "$D"
+  curl --fail --silent --show-error --location -o "$D/container-images.json" \
+    "https://github.com/canquedehuiyi-cpu/xiongbao/releases/download/v0.2.18-rc.1/container-images.json"
+  ls -l "$D"
+)
+```
+<!-- v0218:fetch:end -->
+
+2. 核对发布记录的版本、提交号和 GHCR 镜像，并记下新镜像（京东云那份，按 digest）和现在跑的 v0.2.17 镜像（回滚时用）。`jq` 用正在运行的 v0.2.17 容器里自带的：
+
+<!-- v0218:record:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  NEW_IMAGE=xiongbao-work-cn-north-1.jcr.service.jdcloud.com/xiongbao@sha256:33282c04e533d0bedde510922344553a1c7c041855e18615961567d6d2963e13
+  WANT_GHCR=ghcr.io/canquedehuiyi-cpu/xiongbao@sha256:3240f07f72db720e78cd9f7a077dca28c8b57a695afd9d517f0ceb867c7ef39a
+  WANT_COMMIT=0a16ab01272ccb942f7df16804a2cb1ce1298d50
+  VERSION=$(docker exec -i xiongbao jq -er '.version' < "$D/container-images.json")
+  COMMIT=$(docker exec -i xiongbao jq -er '.commit' < "$D/container-images.json")
+  GHCR_IMAGE=$(docker exec -i xiongbao jq -er '.ghcr.reference' < "$D/container-images.json")
+  echo "发布记录：version=$VERSION"
+  echo "发布记录：commit=$COMMIT"
+  echo "发布记录：ghcr=$GHCR_IMAGE"
+  if [ "$VERSION" != 0.2.18-rc.1 ] || [ "$COMMIT" != "$WANT_COMMIT" ] || [ "$GHCR_IMAGE" != "$WANT_GHCR" ]; then
+    echo '发布记录和这份升级单写的不一致：先别往下做，把上面几行发给 Claude。这次什么都没写。'
+    exit 1
+  fi
+  OLD_IMAGE=$(docker inspect --format '{{.Config.Image}}' xiongbao)
+  if [ "$OLD_IMAGE" = "$NEW_IMAGE" ]; then
+    echo '现在跑的 xiongbao 已经是 v0.2.18-rc.1 的镜像（切换之后又跑了这一步）：images.env 保持上次写的，这次什么都没写。'
+    exit 1
+  fi
+  if ! grep -qxF "NEW_IMAGE=$OLD_IMAGE" /opt/xiongbao/upgrade-v0.2.17/images.env; then
+    echo "现在跑的镜像 $OLD_IMAGE 不是第 22 节记下的 v0.2.17 镜像：先别往下做，把这一行发给 Claude。这次什么都没写。"
+    exit 1
+  fi
+  printf 'NEW_IMAGE=%s\nGHCR_IMAGE=%s\nOLD_IMAGE=%s\n' "$NEW_IMAGE" "$GHCR_IMAGE" "$OLD_IMAGE" > "$D/images.env"
+  cat "$D/images.env"
+)
+```
+<!-- v0218:record:end -->
+
+应打印 `version=0.2.18-rc.1`、`commit=0a16ab01272ccb942f7df16804a2cb1ce1298d50`、`ghcr=ghcr.io/canquedehuiyi-cpu/xiongbao@sha256:3240f07f…`，然后是 `images.env` 的三行；`OLD_IMAGE` 就是第 22 节记下的 v0.2.17 镜像（命令已经核对过，读的是 `/opt/xiongbao/upgrade-v0.2.17/images.env`，只读不改）。把这几行发给 Claude 留底。
+
+3. 核对京东云那份和 GHCR 那份出自同一次构建。**两个 digest 本来就不相同，不相同是正常的**：GHCR 记的是多平台清单（index，里面还带构建证明），补同步只把其中 linux/amd64 那一个镜像拷到京东云，所以要对照的是：京东云镜像的 digest 等于 GHCR 清单里 linux/amd64 那一项的 digest。拉镜像用的始终是京东云那份（`NEW_IMAGE`）。这一步只读清单（几 KB），新仓库的 GHCR 包是公开的，不用登录：
+
+<!-- v0218:same-build:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  . "$D/images.env"
+  docker manifest inspect "$GHCR_IMAGE" > "$D/ghcr-index.json"
+  AMD64=$(docker exec -i xiongbao jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest] | if length == 1 then .[0] else error("linux/amd64 不是正好一项") end' < "$D/ghcr-index.json")
+  JCR=${NEW_IMAGE#*@}
+  echo "GHCR 清单里的 linux/amd64：$AMD64"
+  echo "京东云镜像的 digest：      $JCR"
+  if [ "$AMD64" = "$JCR" ]; then echo '结论：同一次构建，可以拉取。'; else echo '结论：不是同一次构建，先别往下做，把上面几行发给 Claude。'; exit 1; fi
+)
+```
+<!-- v0218:same-build:end -->
+
+最后一行应是「结论：同一次构建，可以拉取。」。服务器上 `docker manifest inspect` 连不上 GHCR（超时）时**这一步可以跳过**，以 Claude 在别处核对过的结果为准：补同步的步骤摘要里写的目标就是 `33282c04…`，Claude 也匿名读过 GHCR 的 `3240f07f…` 清单，里面 linux/amd64 那一项正是 `sha256:33282c04e533d0bedde510922344553a1c7c041855e18615961567d6d2963e13`。打印「不是同一次构建」时不能跳过，先发给 Claude。
+
+4. 看盘空间：
+
+<!-- v0218:disk:begin -->
+```bash
+df -h /var/lib/docker /opt/xiongbao
+```
+<!-- v0218:disk:end -->
+
+第一行（放镜像和数据库卷的盘）可用至少 10G、第二行（放 23.2 备份的盘）可用至少 2G 就够（新镜像 1GB 多，解开后更大；备份比库小，库约 107 MB）。两行多半是同一块盘，那就合起来看至少 10G。不够的话先别拉，把这两行发给 Claude。
+
+5. 登录京东云仓库：在京东云控制台注册表 `xiongbao-work` 那一行点「获取临时令牌」，把它给出的 `docker login …` 命令复制到服务器上执行，看到 `Login Succeeded` 就行（同 22.0 第 4 步）。令牌只有 12 小时有效，上次登录的早就过期了，所以这次也要先登录。这条命令带着临时密码，只在服务器上执行，不要发给别人。
+
+6. 按 digest 拉新镜像（放在后台跑，网页终端断开也不影响）：
+
+<!-- v0218:pull:begin -->
+```bash
+(
+  . /opt/xiongbao/upgrade-v0.2.18/images.env
+  setsid nohup sh -c 'for i in 1 2 3 4 5; do docker pull "$1" && echo PULL_OK && exit 0; sleep 20; done; echo PULL_FAILED' sh "$NEW_IMAGE" \
+    > /opt/xiongbao/upgrade-v0.2.18/pull.log 2>&1 < /dev/null &
+)
+```
+<!-- v0218:pull:end -->
+
+隔一两分钟看一次，显示 `PULL_OK` 就是拉好了；显示 `PULL_FAILED`、上面有 `unauthorized` 或 `denied` 的，是没登录或令牌过期，重做第 5 步再执行一次第 6 步；别的报错把这两行发给 Claude：
+
+```bash
+tail -n 2 /opt/xiongbao/upgrade-v0.2.18/pull.log
+```
+
+7. 拉好后核对镜像里记着的构建提交（只读）：
+
+<!-- v0218:image-label:begin -->
+```bash
+(
+  . /opt/xiongbao/upgrade-v0.2.18/images.env
+  docker image inspect "$NEW_IMAGE" --format 'revision={{index .Config.Labels "org.opencontainers.image.revision"}} version={{index .Config.Labels "org.opencontainers.image.version"}}'
+)
+```
+<!-- v0218:image-label:end -->
+
+`revision=` 后面应是 `0a16ab01272ccb942f7df16804a2cb1ce1298d50`（发布流水线给镜像打的构建提交，和发布记录的 `commit` 一致）；`version=` 只是记一下。`revision` 不对就先别往下做，把这一行发给 Claude。
+
+### 23.1 环境检查与修改（还在 v0.2.17 上）
+
+1. 自查（只读：数据库查询在只读事务里跑；配置只打印名字或「是不是默认值」，不打印值）。这台的 env 文件是 `/opt/xiongbao/.env.delivery`（第 22 节建容器用的就是它，`/opt/xiongbao/.env` 不存在）；Docker 不记 `--env-file` 的路径，所以这里逐项核对这份文件里的每一行都原样在现在的容器里：
+
+<!-- v0218:check:begin -->
+```bash
+(
+  E=/opt/xiongbao/.env.delivery
+  OLD=$(printf '%s' BCRAOBG_ | tr 'A-Za-z' 'N-ZA-Mn-za-m')
+  tenant_dir() {
+    lines=$(grep -E '^[[:space:]]*TENANT_PACKAGE_DIR=')
+    if [ -z "$lines" ]; then echo absent; return; fi
+    last=$(printf '%s\n' "$lines" | tail -n 1 | sed 's/^[[:space:]]*TENANT_PACKAGE_DIR=//')
+    if [ "$last" = ../examples/xiongbao ]; then echo default; else echo other; fi
+  }
+  echo '--- /opt/xiongbao 下的文件'
+  ls -la /opt/xiongbao
+  CENV=$(docker inspect xiongbao --format '{{range .Config.Env}}{{println .}}{{end}}')
+  echo '--- env 文件里的每一项是否原样在现在的容器里（只打印名字）'
+  bad=$(grep -vE '^[[:space:]]*(#|$)' "$E" | sed 's/^[[:space:]]*//' | while IFS= read -r line; do
+    case $line in
+      *=*) printf '%s\n' "$CENV" | grep -qxF -- "$line" || echo "不一致：${line%%=*}" ;;
+      *) echo "只有名字没有值：$line" ;;
+    esac
+  done)
+  echo "env_file_entries=$(grep -cvE '^[[:space:]]*(#|$)' "$E")"
+  echo "env_file_mismatches=$(printf '%s' "$bad" | grep -c .)"
+  [ -z "$bad" ] || printf '%s\n' "$bad"
+  echo '--- TENANT_PACKAGE_DIR 是不是默认的 ../examples/xiongbao（default / other / absent，不打印值）'
+  echo "tenant_dir_env_file=$(tenant_dir < "$E")"
+  echo "tenant_dir_container=$(printf '%s\n' "$CENV" | tenant_dir)"
+  echo "tenant_dir_image=$(docker image inspect "$(docker inspect --format '{{.Image}}' xiongbao)" --format '{{range .Config.Env}}{{println .}}{{end}}' | tenant_dir)"
+  echo '--- v0.2.16 之前前缀的配置名（只列名字）'
+  echo "env_file_old_names=$(grep -cE "^[[:space:]]*$OLD" "$E")"
+  grep -oE "^[[:space:]]*$OLD[A-Za-z0-9_]*" "$E"
+  echo "container_old_names=$(printf '%s\n' "$CENV" | cut -d= -f1 | grep -c "^$OLD")"
+  printf '%s\n' "$CENV" | cut -d= -f1 | grep "^$OLD"
+  echo '--- 迁移记录与在途工作（只读）'
+  docker exec -i xiongbao sh -c 'url=$(cat /run/s6/container_environment/MIGRATION_DATABASE_URL); exec /usr/lib/postgresql/16/bin/psql "$url" -X -q -A -t -v ON_ERROR_STOP=1' <<'SQL'
+SET default_transaction_read_only = on;
+SELECT 'ledger=' || count(*) || ' ' || string_agg(left(hash, 12), ',' ORDER BY id) FROM drizzle.__drizzle_migrations;
+SELECT 'last_test_columns=' || count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'model_registry' AND column_name LIKE 'last\_test\_%';
+SELECT 'database_size=' || pg_size_pretty(pg_database_size(current_database()));
+SELECT 'pending_approvals=' || count(*) FROM approval_requests WHERE status = 'pending';
+SELECT 'open_continuations=' || count(*) FROM approval_continuations WHERE state <> 'completed';
+SQL
+  echo '--- 现在这个容器的卷和端口'
+  docker inspect xiongbao --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}'
+  docker inspect xiongbao --format '{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{.HostIp}}:{{.HostPort}}->{{$p}} {{end}}{{end}}'
+  echo '--- 现在这个容器的其它启动参数'
+  docker inspect xiongbao --format 'shm={{.HostConfig.ShmSize}} memory={{.HostConfig.Memory}} cpus={{.HostConfig.NanoCpus}} restart={{.HostConfig.RestartPolicy.Name}} network={{.HostConfig.NetworkMode}} security={{.HostConfig.SecurityOpt}} capadd={{.HostConfig.CapAdd}} devices={{len .HostConfig.Devices}}'
+  echo '--- 本机所有容器'
+  docker ps -a --format '{{.Names}}  {{.Status}}  {{.Image}}'
+)
+```
+<!-- v0218:check:end -->
+
+逐行对照，全部符合才往下做；有一项不符合就先别升级，把整段输出发给 Claude：
+
+| 输出 | 应该是 | 不是的话 |
+| --- | --- | --- |
+| `/opt/xiongbao` 下的文件 | 有 `.env.delivery`、`upgrade-v0.2.17`、`upgrade-v0.2.18`，**没有** `.env` | 这一节的命令都按 `/opt/xiongbao/.env.delivery` 写的 |
+| `env_file_mismatches=` | `0`，下面没有列出名字（`env_file_entries=` 只是记一下有几项） | 列出的名字在 env 文件里和容器里的值不一样（或容器里没有）：说明容器建好之后 env 文件又改过、或者建容器时还用了别的参数，第 23.3 步的 `docker run` 会按 env 文件现在的样子建，先问 Claude |
+| `tenant_dir_env_file=` | `other`（多半）或 `absent` / `default` | — |
+| `tenant_dir_container=` | 和 `tenant_dir_env_file` 一样；或者 env 文件是 `absent` / `default`、容器是 `default` | 容器是 `other` 而 env 文件不是 `other`：旧值不是从 env 文件来的（例如建容器时用 `-e` 加的），第 2 步删不掉它，先发给 Claude |
+| `tenant_dir_image=` | `default`（v0.2.17 镜像自己的默认值；v0.2.18 镜像也是） | 先发给 Claude |
+| `env_file_old_names=`、`container_old_names=` | 都是 `0`，下面没有列出任何名字 | 列出的名字这一版起不读、等于没设（v0.2.17 本该拒绝启动，能跑说明不该有）：先别往下做，把这段发给 Claude |
+| `ledger=` | `2 f28afdd65f58,7f3f7a2eefff`（v0.2.17 的基线和 `0001`） | 先发给 Claude |
+| `last_test_columns=` | `0`（还没执行 `0002`） | 先发给 Claude |
+| `database_size=` | 记一下（23.2 的备份比它小） | — |
+| `pending_approvals=`、`open_continuations=` | 都是 `0` | 回到网页把待审批处理完、等续跑完，再跑一次这一步（这一版不强制，但备份和切换之间不该有在途的工作） |
+| 卷 | `xiongbao-db:/var/lib/postgresql`、`xiongbao-workspace:/workspace`、`xiongbao-profiles:/profiles`（顺序可以不同） | 第 23.3 步的命令是按这几个名字写的 |
+| 端口 | `0.0.0.0:3772->3001/tcp` 与 `0.0.0.0:3773->3773/tcp`（顺序可以不同） | 同上 |
+| 其它启动参数 | `shm=67108864 memory=0 cpus=0 restart=unless-stopped network=default security=<no value> capadd=<no value> devices=0`（`network` 也可能是 `bridge`，`security`、`capadd` 也可能是 `[]`） | 当初建容器时多加了参数，第 23.3 步的命令里没有 |
+| 容器 | `xiongbao`（运行中，镜像是 `OLD_IMAGE`）、停着的 `xiongbao-v0216-rollback`（用户要求保留）；**没有** `xiongbao-v0217-rollback` | 有 `xiongbao-v0217-rollback` 的，第 23.3 步会拒绝；有名字带 `agent-` 的员工框架镜像在跑，告诉 Claude |
+
+2. 先把 env 文件备份到升级目录（已经有备份就不覆盖，重跑不会把改过的那份当成备份），再删掉值不是 `../examples/xiongbao` 的 `TENANT_PACKAGE_DIR` 行（只动这些行，其余一字不改，权限和属主照旧）：
+
+<!-- v0218:env-fix:begin -->
+```bash
+(
+  set -eu
+  E=/opt/xiongbao/.env.delivery
+  B=/opt/xiongbao/upgrade-v0.2.18/env.delivery.before-v0218
+  if [ ! -e "$B" ]; then
+    cp -p "$E" "$B"
+    echo "已备份：$B"
+  else
+    echo "备份已经在了（上一次跑过这一步），不覆盖：$B"
+  fi
+  chmod 600 "$B"
+  n=$(grep -E '^[[:space:]]*TENANT_PACKAGE_DIR=' "$E" | grep -cvxE '[[:space:]]*TENANT_PACKAGE_DIR=\.\./examples/xiongbao' || true)
+  if [ "$n" -gt 0 ]; then
+    T="$E.v0218-tmp"
+    (
+      umask 077
+      awk '!(/^[[:space:]]*TENANT_PACKAGE_DIR=/ && !/^[[:space:]]*TENANT_PACKAGE_DIR=\.\.\/examples\/xiongbao$/)' "$E" > "$T"
+    )
+    chown --reference="$E" "$T"
+    chmod --reference="$E" "$T"
+    mv -f "$T" "$E"
+    echo "已删掉 $n 行值不是 ../examples/xiongbao 的 TENANT_PACKAGE_DIR。"
+  else
+    echo 'env 文件里没有要删的 TENANT_PACKAGE_DIR 行（没有这一行，或已经是 ../examples/xiongbao）。'
+  fi
+  echo "env 文件比备份少了 $(( $(wc -l < "$B") - $(wc -l < "$E") )) 行"
+  echo "剩下值不是 ../examples/xiongbao 的 TENANT_PACKAGE_DIR 行：$(grep -E '^[[:space:]]*TENANT_PACKAGE_DIR=' "$E" | grep -cvxE '[[:space:]]*TENANT_PACKAGE_DIR=\.\./examples/xiongbao' || true)"
+  ls -l "$E" "$B"
+)
+```
+<!-- v0218:env-fix:end -->
+
+第一次跑应打印「已备份：…」「已删掉 1 行…」「env 文件比备份少了 1 行」「剩下…：0」，两个文件都是 `-rw-------`（`.env.delivery` 的权限和原来一样）。打印的行数不是 1 的，把输出发给 Claude 看一眼再往下做。正在跑的 v0.2.17 不受影响（env 文件只在建容器时读）。
+
+改完再跑一次第 1 步：这时应是 `tenant_dir_env_file=absent`（或 `default`），`tenant_dir_container=` 还是原来的 `other`（容器要到 23.3 重建才换），其余各行和第一次一样。
+
+### 23.2 备份（还在 v0.2.17 上，不停服）
+
+先在网页里把「待审批」全部批准或拒绝，等已批准的任务续跑完，并确认这几分钟里没有正在执行的对话或任务。**这一步做完紧接着做 23.3**：备份之后、切换之前写进去的东西，回滚 B 时会丢；23.3 会拒绝用一小时以前的备份。
+
+用迁移 owner 的连接在运行中的容器里做一致性逻辑备份（部署手册第 6 节的写法），写到升级目录，再用 `pg_restore --list` 读一遍目录确认备份完整可读：
+
+<!-- v0218:backup:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  . "$D/images.env"
+  [ "$(docker inspect --format '{{.Config.Image}}' xiongbao)" = "$OLD_IMAGE" ] || { echo '现在跑的 xiongbao 不是 v0.2.17（OLD_IMAGE）：已经切换过了？先把情况发给 Claude。这次什么都没做。'; exit 1; }
+  rm -f "$D"/*.partial
+  name="pre-v0218-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  (
+    umask 077
+    docker exec xiongbao sh -c 'url=$(cat /run/s6/container_environment/MIGRATION_DATABASE_URL); exec /usr/lib/postgresql/16/bin/pg_dump "$url" -Fc' > "$D/$name.partial"
+  )
+  entries=$(docker exec -i xiongbao /usr/lib/postgresql/16/bin/pg_restore --list < "$D/$name.partial" | grep -c ' TABLE DATA ')
+  mv "$D/$name.partial" "$D/$name"
+  printf '%s\n' "$name" > "$D/backup-name"
+  echo "备份：$D/$name，$(du -h "$D/$name" | cut -f1)，表数据 $entries 项"
+  ls -l "$D"
+)
+```
+<!-- v0218:backup:end -->
+
+应打印「备份：/opt/xiongbao/upgrade-v0.2.18/pre-v0218-<时间>.dump，<大小>，表数据 <N> 项」，`N` 两百出头（每张表一项）；文件是 `-rw-------`，比 23.1 的 `database_size` 小（压缩过）。把这一行发给 Claude。中途报错或断开的，原样再执行一次（没写完的 `.partial` 会先删掉，不会被当成备份）。
+
+备份放在宿主机的升级目录，不在数据库卷上，卷出了问题也还在。它是数据库内容，**不要拷给别人**；回滚 B 用的就是它（文件名记在 `backup-name` 里）。
+
+### 23.3 停旧起新
+
+这条命令先检查新镜像在本机、23.2 的备份在且是一小时以内做的、env 文件已经改过、没有残留的同名回滚容器、现在跑的是 v0.2.17，任何一项不满足就什么都不做，服务不会停。然后把旧容器停下、改名为 `xiongbao-v0217-rollback` 留着（不自动重启），用新镜像、原来的卷、改过的 env 文件、原来的端口起新容器（和第 22 节的 `docker run` 一样，只换了镜像）：
+
+<!-- v0218:switch:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  . "$D/images.env"
+  docker image inspect "$NEW_IMAGE" >/dev/null 2>&1 || { echo '新镜像不在本机：先做 23.0。这次什么都没动。'; exit 1; }
+  f=$(cat "$D/backup-name" 2>/dev/null || true)
+  [ -n "$f" ] && [ -s "$D/$f" ] || { echo '还没有 23.2 的备份：先做 23.2。这次什么都没动。'; exit 1; }
+  if [ -n "$(find "$D/$f" -mmin +60)" ]; then
+    echo "备份 $f 是一小时以前做的：先重做 23.2，再执行这一步。这次什么都没动。"
+    exit 1
+  fi
+  if grep -E '^[[:space:]]*TENANT_PACKAGE_DIR=' /opt/xiongbao/.env.delivery | grep -qvxE '[[:space:]]*TENANT_PACKAGE_DIR=\.\./examples/xiongbao'; then
+    echo 'env 文件里还有值不是 ../examples/xiongbao 的 TENANT_PACKAGE_DIR：先做 23.1 第 2 步。这次什么都没动。'
+    exit 1
+  fi
+  if docker inspect xiongbao-v0217-rollback >/dev/null 2>&1; then
+    echo '已经有一个 xiongbao-v0217-rollback 容器（上一次切换留下的），先把情况发给 Claude。这次什么都没动。'
+    exit 1
+  fi
+  [ "$(docker inspect --format '{{.Config.Image}}' xiongbao)" = "$OLD_IMAGE" ] || { echo '现在的 xiongbao 不是 v0.2.17：先把情况发给 Claude。这次什么都没动。'; exit 1; }
+  docker stop -t 30 xiongbao
+  docker rename xiongbao xiongbao-v0217-rollback
+  docker update --restart=no xiongbao-v0217-rollback
+  docker run -d --name xiongbao --restart unless-stopped --env-file /opt/xiongbao/.env.delivery \
+    -p 0.0.0.0:3772:3001 -p 0.0.0.0:3773:3773 \
+    -v xiongbao-db:/var/lib/postgresql -v xiongbao-workspace:/workspace -v xiongbao-profiles:/profiles \
+    "$NEW_IMAGE"
+)
+```
+<!-- v0218:switch:end -->
+
+最后打印一串 64 位的容器编号就是起好了。最后的 `docker run` 如果报错（例如端口被占），旧容器已经停了、改了名，网站这时是停着的：不用排查，直接执行本节末尾「回滚 A」，它会用原来的卷把 v0.2.17 起回来，然后把报错发给 Claude。
+
+### 23.4 核对
+
+1. 等服务起来：
+
+<!-- v0218:health:begin -->
+```bash
+(
+  deadline=$((SECONDS + 300))
+  until curl -fsS --max-time 3 http://127.0.0.1:3772/health; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo
+      echo '5 分钟还没起来：先不要做别的，把下一步的输出发给 Claude。'
+      break
+    fi
+    sleep 3
+  done
+  echo
+)
+```
+<!-- v0218:health:end -->
+
+2. 看启动日志：
+
+<!-- v0218:summary:begin -->
+```bash
+docker logs xiongbao 2>&1 |
+  grep -E 'migrate:|upgrade-gate:|migration-baseline-adopted|migrations-applied|TENANT_PACKAGE_DIR|基线不一致|MigrationsOutOfReach|PostgresError' |
+  tail -n 60
+```
+<!-- v0218:summary:end -->
+
+正常时是这四行：
+
+- `migrate: embedded PostgreSQL is ready`
+- `{"type":"migrations-applied","status":"ok"}`：`0002_model_last_test` 已在一个事务里提交（迁移器不逐条打印迁移名，看下一块的 `ledger=` 和 `last_test_columns=`）。
+- `migrate: xiongbao_app password installed; NOSUPERUSER NOBYPASSRLS`
+- `migrate: xiongbao_role_writer password installed`
+
+不应该出现的：
+
+- `TENANT_PACKAGE_DIR … no longer exists; using …. Update TENANT_PACKAGE_DIR.`：旧值还是进了新容器（23.1 第 2 步没删掉它，或它不是从 env 文件来的）。服务照样能用，但下一版会启动失败，把这一行发给 Claude。
+- `migration-baseline-adopted`（v0.2.17 已经接管过，不该再出现）、`upgrade-gate:` 开头的行、`基线不一致`、`MigrationsOutOfReach`、`PostgresError`。
+
+出现最后这几种、或者第 1 步 5 分钟还没起来：新容器的启动步骤失败就退出，`--restart unless-stopped` 会让它反复重启、每次打印同样的错。等下去不会好。先把这段输出发给 Claude，然后按本节末尾「回滚 A」换回 v0.2.17。
+
+3. 核对迁移记录、新加的列和应用角色（只读）：
+
+<!-- v0218:ledger:begin -->
+```bash
+(
+  docker exec -i xiongbao sh -c 'url=$(cat /run/s6/container_environment/MIGRATION_DATABASE_URL); exec /usr/lib/postgresql/16/bin/psql "$url" -X -q -A -t -v ON_ERROR_STOP=1' <<'SQL'
+SET default_transaction_read_only = on;
+SELECT 'ledger=' || count(*) || ' ' || string_agg(left(hash, 12), ',' ORDER BY id) FROM drizzle.__drizzle_migrations;
+SELECT 'last_test_columns=' || coalesce(string_agg(column_name, ',' ORDER BY column_name), '') FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'model_registry' AND column_name LIKE 'last\_test\_%';
+SQL
+  printf '%s\n' "select current_user, rolsuper, rolbypassrls from pg_roles where rolname = current_user;" |
+    docker exec -i xiongbao sh -c 'url=$(cat /run/s6/container_environment/DATABASE_URL); exec /usr/lib/postgresql/16/bin/psql "$url" -X -A -t'
+)
+```
+<!-- v0218:ledger:end -->
+
+应打印三行：
+
+- `ledger=3 f28afdd65f58,7f3f7a2eefff,8c87bcff63f2`（基线、`0001_memory_corrections`，加上这次的 `0002_model_last_test`）
+- `last_test_columns=last_test_at,last_test_ok,last_test_reason,last_test_status`（`0002` 加的四列）
+- `xiongbao_app|f|f`（应用角色不是超级用户，受行级安全约束）
+
+4. 核对新容器的配置和网页（只读，不打印配置的值）：
+
+<!-- v0218:verify:begin -->
+```bash
+(
+  OLD=$(printf '%s' BCRAOBG_ | tr 'A-Za-z' 'N-ZA-Mn-za-m')
+  . /opt/xiongbao/upgrade-v0.2.18/images.env
+  if [ "$(docker inspect --format '{{.Config.Image}}' xiongbao)" = "$NEW_IMAGE" ]; then echo image=v0.2.18-rc.1; else echo image=不是新镜像; fi
+  CENV=$(docker inspect xiongbao --format '{{range .Config.Env}}{{println .}}{{end}}')
+  v=$(printf '%s\n' "$CENV" | grep -E '^TENANT_PACKAGE_DIR=' | tail -n 1)
+  if [ "$v" = TENANT_PACKAGE_DIR=../examples/xiongbao ]; then echo tenant_dir_container=default; elif [ -z "$v" ]; then echo tenant_dir_container=absent; else echo tenant_dir_container=other; fi
+  echo "container_old_names=$(printf '%s\n' "$CENV" | cut -d= -f1 | grep -c "^$OLD")"
+  echo "health=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3772/health)"
+  echo "home=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:3772/)"
+  echo "home_brand=$(curl -sL --max-time 10 http://127.0.0.1:3772/ | grep -c '熊宝数字员工')"
+  echo '--- 本机所有容器'
+  docker ps -a --format '{{.Names}}  {{.Status}}  {{.Image}}'
+)
+```
+<!-- v0218:verify:end -->
+
+应是 `image=v0.2.18-rc.1`、`tenant_dir_container=default`（新镜像自己的默认值，env 文件里已经没有这一行）、`container_old_names=0`、`health=200`、`home=200`、`home_brand=` 不是 `0`；容器是运行中的 `xiongbao`（`NEW_IMAGE`）、停着的 `xiongbao-v0217-rollback` 和 `xiongbao-v0216-rollback`。把这几行和上面第 2、3 步的输出一起发给 Claude。
+
+5. 浏览器里核对（**已经开着的网页先刷新一次**，升级时连接断过；设置页的地址变了），逐项打勾：
+
+- [ ] 登录正常。
+- [ ] 打开一个升级前的历史对话，内容、卡片、审批记录都在。
+- [ ] 新建一个对话，和「我的分身」说一句话，能正常回答。
+- [ ] 打开设置（`/settings`），左侧是「账户与外观」「员工与模型」「审批与安全」「连接与技能」「电脑与设备」「主动与通知」这几个话题，顶部导航里不再有「管理」。
+- [ ] 打开「员工与模型」（`/settings/models`），模型库里正在用的模型点「测试」，通过；刷新页面后这一行仍显示刚才的测试结果（这就是 `0002` 加的四列在起作用）。页面上每位员工一行写着现在能不能派活。
+- [ ] 打开「连接与技能」（`/settings/connections`），平时用的连接器（如百度网盘）在，读一次文件正常。
+- [ ] 旧书签（如果有）打开后自动转到新的设置页位置。
+- [ ] 网页「我的设备」（现在在「电脑与设备」，`/settings/devices`）里那台 Windows 电脑在线。**设备端不用升级**，保持现在的版本。
+
+有一项不对就把哪一项、看到了什么发给 Claude。
+
+### 23.5 观察两天
+
+每天看一次，有异常把输出发给 Claude：
+
+```bash
+curl -fsS http://127.0.0.1:3772/health; echo
+docker logs --since 24h xiongbao 2>&1 | grep -E 'rls-not-enforced|Credential envelope|凭据|PostgresError|Update TENANT_PACKAGE_DIR' | tail -n 20
+```
+
+第一行是健康检查的结果；第二条正常时什么都不打印。两天都正常再做 23.6。在那之前**不要删**：停着的 `xiongbao-v0217-rollback`（回滚要用它）、`/opt/xiongbao/upgrade-v0.2.18`（里面有 23.2 的备份和 env 文件的备份）。
+
+### 23.6 观察两天后的清理（先别做）
+
+**先别做**：两天都正常、确认不会再回到 v0.2.17 之后才做。这一步只删：
+
+- 停着的 `xiongbao-v0217-rollback` 和它的镜像（v0.2.17，就是 `images.env` 里的 `OLD_IMAGE`）。
+
+**不动**：停着的 `xiongbao-v0216-rollback` 和 `/opt/xiongbao/upgrade-v0.2.17`（**用户要求保留**，不删、不改）；`/opt/xiongbao/upgrade-v0.2.18` 也先留着（23.2 的备份），到下一次升级时再说。
+
+<!-- v0218:cleanup:begin -->
+```bash
+(
+  set -eu
+  . /opt/xiongbao/upgrade-v0.2.18/images.env
+  [ "$(docker inspect --format '{{.Config.Image}}' xiongbao)" = "$NEW_IMAGE" ] || { echo '现在跑的 xiongbao 不是 v0.2.18-rc.1：不清理，先把情况发给 Claude。'; exit 1; }
+  if docker inspect xiongbao-v0217-rollback >/dev/null 2>&1; then
+    img=$(docker inspect --format '{{.Config.Image}}' xiongbao-v0217-rollback)
+    docker rm xiongbao-v0217-rollback
+    docker image rm "$img" >/dev/null 2>&1 && echo "已删镜像 $img" || echo "镜像 $img 还有别的容器在用或已经不在，跳过"
+  else
+    echo '没有 xiongbao-v0217-rollback，跳过'
+  fi
+  echo '--- 剩下的容器'
+  docker ps -a --format '{{.Names}}  {{.Status}}  {{.Image}}'
+  ls -l /opt/xiongbao
+)
+```
+<!-- v0218:cleanup:end -->
+
+最后剩下的容器应该是运行中的 `xiongbao` 和停着的 `xiongbao-v0216-rollback`；`/opt/xiongbao` 里有 `.env.delivery`、`upgrade-v0.2.17` 和 `upgrade-v0.2.18`。镜像仓库里的旧标签这次不用删（`v0.2.17` 留在原仓库，回滚和升级演练要用）。
+
+### 23.9 回滚
+
+先看 23.4 的结果属于哪一种，**拿不准就先问 Claude**：
+
+- **A. 新容器起不来、迁移失败，或者起来了但要退回 v0.2.17（数据没问题）**：直接换回 v0.2.17、用原来的卷。`0002` 只加了四个可空列，执行过也不用撤：v0.2.17 照常能跑，以后再升回来也不会重跑（CHANGELOG 0.2.18、`0002_model_last_test.sql`）。升级后写进去的数据都在。
+- **B. 升级后数据出了问题**（历史对话、设置等丢了或错了）：用 23.2 的备份把数据库还原回升级前，再起 v0.2.17。**备份之后写进去的数据都会丢**。先问 Claude，确认要走 B 再做。
+
+**A. 直接换回 v0.2.17**。这条命令把新容器停下、改名为 `xiongbao-v0218-failed` 留着（Claude 可能要看它的日志），env 文件换回 23.1 备份的那份，再把 `xiongbao-v0217-rollback` 改回原名、用原来的卷启动。23.3 的 `docker run` 没成功、根本没有新容器的，同样用这条：
+
+<!-- v0218:rollback-a:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  docker inspect xiongbao-v0217-rollback >/dev/null 2>&1 || { echo '找不到 xiongbao-v0217-rollback：不能走 A，先把情况发给 Claude。这次什么都没动。'; exit 1; }
+  if docker inspect xiongbao >/dev/null 2>&1; then
+    docker rm xiongbao-v0218-failed >/dev/null 2>&1 || true
+    docker stop -t 30 xiongbao
+    docker rename xiongbao xiongbao-v0218-failed
+    docker update --restart=no xiongbao-v0218-failed
+  fi
+  if [ -s "$D/env.delivery.before-v0218" ]; then
+    cp -p "$D/env.delivery.before-v0218" /opt/xiongbao/.env.delivery
+    echo 'env 文件已换回升级前的那份。'
+  fi
+  docker rename xiongbao-v0217-rollback xiongbao
+  docker update --restart=unless-stopped xiongbao
+  docker start xiongbao
+)
+```
+<!-- v0218:rollback-a:end -->
+
+然后用 23.4 第 1 步的命令等它起来，再用 23.4 第 3 步核对：执行过 `0002` 的，`ledger=3 …`、`last_test_columns=` 四列都还在，这是正常的；没执行到的是 `ledger=2 f28afdd65f58,7f3f7a2eefff`、`last_test_columns=` 后面为空。`xiongbao_app|f|f` 两种情况都一样。v0.2.17 的容器是按它自己当初的配置建的，env 文件换回只是让以后重建时照旧。
+
+**B. 用 23.2 的备份还原**，分三步。还原不动原来的数据：升级后的库在同一个卷上改名为 `xiongbao_v0218` 留着，备份还原成新的 `xiongbao` 库。卷所在的盘要再放得下一份库（23.1 的 `database_size` 的两三倍就够）。
+
+B1. 停掉 v0.2.18（改名为 `xiongbao-v0218-stopped` 留着），把 `xiongbao-v0217-rollback` 改回原名 `xiongbao` 但先不启动，env 文件换回 23.1 备份的那份。已经做过回滚 A、现在跑的是 v0.2.17 的，这条命令只把它停下：
+
+<!-- v0218:rollback-b-stop:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  . "$D/images.env"
+  f=$(cat "$D/backup-name" 2>/dev/null || true)
+  [ -n "$f" ] && [ -s "$D/$f" ] || { echo '找不到 23.2 的备份：不能走 B，先把情况发给 Claude。这次什么都没动。'; exit 1; }
+  cur=$(docker inspect --format '{{.Config.Image}}' xiongbao 2>/dev/null || true)
+  if [ "$cur" = "$NEW_IMAGE" ]; then
+    docker inspect xiongbao-v0217-rollback >/dev/null 2>&1 || { echo '找不到 xiongbao-v0217-rollback：先把情况发给 Claude。这次什么都没动。'; exit 1; }
+    if docker inspect xiongbao-v0218-stopped >/dev/null 2>&1; then
+      echo '已经有 xiongbao-v0218-stopped：上一次回滚做到一半，先把情况发给 Claude。这次什么都没动。'
+      exit 1
+    fi
+    docker stop -t 30 xiongbao
+    docker rename xiongbao xiongbao-v0218-stopped
+    docker update --restart=no xiongbao-v0218-stopped
+    docker rename xiongbao-v0217-rollback xiongbao
+    echo 'v0.2.18 已停下，改名为 xiongbao-v0218-stopped；v0.2.17 的容器已改回原名 xiongbao，先不启动。'
+  elif [ "$cur" = "$OLD_IMAGE" ]; then
+    docker stop -t 30 xiongbao
+    echo '现在已经是 v0.2.17（做过回滚 A）：已停下，先不启动。'
+  else
+    echo "xiongbao 既不是 v0.2.18-rc.1 也不是 v0.2.17（$cur）：先把情况发给 Claude。这次什么都没动。"
+    exit 1
+  fi
+  docker update --restart=no xiongbao
+  if [ -s "$D/env.delivery.before-v0218" ]; then
+    cp -p "$D/env.delivery.before-v0218" /opt/xiongbao/.env.delivery
+    echo 'env 文件已换回升级前的那份。'
+  fi
+  echo "还在用数据库卷的运行中容器：$(docker ps --filter volume=xiongbao-db --format '{{.Names}}' | tr '\n' ' ')"
+)
+```
+<!-- v0218:rollback-b-stop:end -->
+
+最后一行冒号后面应为空（没有运行中的容器在用数据库卷）。
+
+B2. 用 v0.2.17 镜像起一个**只跑还原**的一次性容器，挂原来的数据库卷和升级目录（只读），只启动数据库（不起网站）：把升级后的 `xiongbao` 库改名为 `xiongbao_v0218`，新建一个空的 `xiongbao` 库，把 23.2 的备份在**一个事务**里灌进去（失败就整体回滚），最后关掉数据库。不能在运行中的容器里还原：网站服务连着库，一停整个容器就跟着停。
+
+<!-- v0218:rollback-b-restore:begin -->
+```bash
+(
+  set -eu
+  D=/opt/xiongbao/upgrade-v0.2.18
+  . "$D/images.env"
+  f=$(cat "$D/backup-name")
+  running=$(docker ps --filter volume=xiongbao-db --format '{{.Names}}')
+  [ -z "$running" ] || { echo "还有运行中的容器在用数据库卷：$running。先做 B1。这次什么都没动。"; exit 1; }
+  echo "用这份备份还原：$f"
+  if ! docker run --rm -i --name xiongbao-v0218-restoring --user root --entrypoint sh \
+    -v xiongbao-db:/var/lib/postgresql -v "$D:/restore:ro" \
+    "$OLD_IMAGE" -s "/restore/$f" <<'RESTORE'
+set -eu
+F=$1
+BIN=/usr/lib/postgresql/16/bin
+DATA=/var/lib/postgresql/data
+MARK=/var/lib/postgresql/restore-v0218-in-progress
+[ -s "$F" ] || { echo "找不到备份文件 $F"; exit 1; }
+[ -s "$DATA/PG_VERSION" ] || { echo '卷上没有数据库目录：先把情况发给 Claude。'; exit 1; }
+if [ -e "$DATA/postmaster.pid" ]; then
+  echo '数据目录里有 postmaster.pid（可能有别的容器在用这个卷，或上次没正常关）：先把情况发给 Claude。'
+  exit 1
+fi
+"$BIN/pg_restore" --list "$F" >/dev/null
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=xiongbao
+PGPASSWORD=$(cat /var/lib/postgresql/pgpassword)
+export PGPASSWORD
+started=no
+stop_db() {
+  if [ "$started" = yes ]; then /command/s6-setuidgid postgres "$BIN/pg_ctl" -D "$DATA" -m fast -w stop >/dev/null || true; fi
+}
+trap stop_db EXIT
+if ! /command/s6-setuidgid postgres "$BIN/pg_ctl" -D "$DATA" -l /tmp/restore-postgres.log \
+  -o "-c listen_addresses=127.0.0.1 -c port=5432" -w -t 300 start >/dev/null; then
+  cat /tmp/restore-postgres.log
+  exit 1
+fi
+started=yes
+q() { "$BIN/psql" -X -q -A -t -v ON_ERROR_STOP=1 -d postgres -c "$1"; }
+has() { [ "$(q "SELECT count(*) FROM pg_database WHERE datname = '$1'")" = 1 ]; }
+if has xiongbao_v0218; then
+  if [ ! -e "$MARK" ]; then
+    echo '已经还原过一次（有 xiongbao_v0218 这个库、没有还原进行中的记录）：不再重复还原。什么都没动，先把情况发给 Claude。'
+    exit 1
+  fi
+  if has xiongbao; then
+    q 'DROP DATABASE xiongbao'
+    echo '上一次没还原完的 xiongbao 库已删掉，重新还原。'
+  fi
+else
+  has xiongbao || { echo '卷上没有 xiongbao 库：什么都没动，先把情况发给 Claude。'; exit 1; }
+  : > "$MARK"
+  q 'ALTER DATABASE xiongbao RENAME TO xiongbao_v0218'
+  echo 'v0.2.18 用过的库已改名为 xiongbao_v0218，留在卷上。'
+fi
+q 'CREATE DATABASE xiongbao OWNER xiongbao TEMPLATE template0'
+"$BIN/pg_restore" --exit-on-error --single-transaction --no-password -d xiongbao "$F"
+"$BIN/psql" -X -q -A -t -v ON_ERROR_STOP=1 -d xiongbao -c 'ANALYZE'
+rm -f "$MARK"
+"$BIN/psql" -X -q -A -t -v ON_ERROR_STOP=1 -d xiongbao <<'SQL'
+SELECT 'restored_ledger=' || count(*) || ' ' || string_agg(left(hash, 12), ',' ORDER BY id) FROM drizzle.__drizzle_migrations;
+SELECT 'restored_last_test_columns=' || count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'model_registry' AND column_name LIKE 'last\_test\_%';
+SQL
+echo "还原完成：$F"
+RESTORE
+  then
+    echo '还原没有完成（原因见上方，照上方那一句处理），容器都停着；上方说可以重来的，原样再执行一次 B2。若提示名字 xiongbao-v0218-restoring 已被占用：docker ps -a --filter name=xiongbao-v0218-restoring 看它，还在跑（Up）就等它消失；已经停了（Exited）就 docker rm xiongbao-v0218-restoring 后再执行。'
+    exit 1
+  fi
+)
+```
+<!-- v0218:rollback-b-restore:end -->
+
+应依次打印「v0.2.18 用过的库已改名为 xiongbao_v0218，留在卷上。」、`restored_ledger=2 f28afdd65f58,7f3f7a2eefff`、`restored_last_test_columns=0` 和「还原完成：…」。中途断开就原样再执行一次 B2：卷上留着「还原进行中」的记录，它会删掉没还原完的 `xiongbao` 库重新灌（`xiongbao_v0218` 不动）；已经完整还原过的，它拒绝再做一遍。打印 `postmaster.pid` 那一句的，先不要启动任何容器，把输出发给 Claude。
+
+B3. 启动 v0.2.17：
+
+<!-- v0218:rollback-b-start:begin -->
+```bash
+(
+  set -eu
+  docker update --restart=unless-stopped xiongbao
+  docker start xiongbao
+)
+```
+<!-- v0218:rollback-b-start:end -->
+
+用 23.4 第 1 步的命令等它起来，再用 23.4 第 3 步核对：应是 `ledger=2 f28afdd65f58,7f3f7a2eefff`、`last_test_columns=` 后面为空、`xiongbao_app|f|f`。再登录网页，打开历史对话核对。
+
+回滚 B 之后：升级后的库在同一个卷上的 `xiongbao_v0218` 里，停着的 `xiongbao-v0218-stopped` 也在，都先留着；以后再升级前先找 Claude（要先处理掉 `xiongbao_v0218`）。万一 v0.2.17 没起来：先不要做别的，把 `docker logs xiongbao 2>&1 | tail -n 60` 的输出发给 Claude。
