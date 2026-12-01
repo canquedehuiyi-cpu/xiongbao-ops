@@ -8,6 +8,7 @@
 | `sync/` | 上游同步工具、上游地址与同步点（`state.json`），用法见 [`sync/README.md`](sync/README.md) |
 | `reference/upstream/` | 产品仓库里删掉的旧同步说明、脚本与工作流原文，只作参考 |
 | `export/` | 把产品仓库导出成干净新仓库的脚本（`export-clean-repo.sh`）、去留清单（`manifest.txt`）与给用户过目的 `docs/` 去留说明（`docs-review.md`） |
+| `human-steps/` | 人工步骤清单 `HUMAN-STEPS.md`（要管理员在网页上做、或要真机和密钥的步骤，含京东云 v0.2.17 升级单），从旧产品仓库 `docs/acceptance/` 搬来；`human-steps.test.ts` 把清单对着产品仓库代码核对 |
 
 只需要 [bun](https://bun.sh)，不需要 `bun install`：本仓库只用 bun 与 node 自带的模块。
 
@@ -43,6 +44,12 @@ bun test
 
 ```bash
 PRODUCT_REPO=<产品仓库路径> bun test rebrand/rename-map.test.ts
+```
+
+`human-steps/human-steps.test.ts` 把人工步骤清单对着产品仓库 `canquedehuiyi-cpu/xiongbao` 的检出核对（v0.2.17 升级单里的哈希与撤销 SQL、设备端发布的仓库级变量）。检出位置用 `XIONGBAO_REPO` 给（仓库根目录），不设就找本仓库旁边的 `../xiongbao`，那里也没有就跳过；设了却不是产品仓库算失败。产品仓库要先在 `xiongbao/` 下 `bun install --frozen-lockfile`（核对要导入服务端源码）：
+
+```bash
+XIONGBAO_REPO=<产品仓库路径> bun test human-steps
 ```
 
 可选的类型检查（借用产品仓库已装好的 TypeScript 与 bun 类型，本仓库不装依赖）：
