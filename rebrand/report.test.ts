@@ -52,9 +52,10 @@ beforeEach(() => {
     ),
   );
   put("THIRD-PARTY-NOTICES.md", NOTICES);
+  put("xiongbao/server/src/auth/index.ts", 'export const openbotRoot = "x";\n');
   put(
-    "xiongbao/server/src/auth/index.ts",
-    'export const openbotRoot = "x";\nconst accepted = "openbotmobile://";\n',
+    "xiongbao/shared/licence-paragraph.ts",
+    'export const holder = "Copyright (c) 2026 CopilotKit";\n',
   );
 });
 
@@ -68,10 +69,11 @@ const files = [
   "xiongbao/app/package.json",
   "THIRD-PARTY-NOTICES.md",
   "xiongbao/server/src/auth/index.ts",
+  "xiongbao/shared/licence-paragraph.ts",
 ];
 
 describe("findLeftovers", () => {
-  // 运维仓库的保护清单没有 R1–R4 条目：夹具借用其中限定到 auth/index.ts 的旧版移动端回调 scheme（forever）。
+  // 运维仓库的保护清单没有 R1–R4 条目：夹具借用其中限定到 shared/licence-paragraph.ts 的上游版权行（forever）。
   test("依赖声明与许可证段放行，只剩两处旧词，其中 forever 条目保护的那处受保护", () => {
     const found = findLeftovers(files, "R1", root);
     expect(found).toEqual([
@@ -83,10 +85,10 @@ describe("findLeftovers", () => {
         protected: false,
       },
       {
-        file: "xiongbao/server/src/auth/index.ts",
-        line: 2,
-        word: "openbot",
-        family: "openbot",
+        file: "xiongbao/shared/licence-paragraph.ts",
+        line: 1,
+        word: "CopilotKit",
+        family: "copilotkit",
         protected: true,
       },
     ]);
@@ -99,15 +101,18 @@ describe("findLeftovers", () => {
 
   test("同一行的两处命中各自判断：只有落在保护片段里的那处受保护", () => {
     put(
-      "xiongbao/server/src/auth/index.ts",
-      'const a = "openbotmobile://"; const openbotX = 1;\n',
+      "xiongbao/shared/licence-paragraph.ts",
+      'const a = "Copyright (c) 2026 CopilotKit"; const b = "CopilotKit";\n',
     );
     const found = findLeftovers(
-      ["xiongbao/server/src/auth/index.ts"],
+      ["xiongbao/shared/licence-paragraph.ts"],
       "R1",
       root,
     );
-    expect(found.map((hit) => hit.protected)).toEqual([true, false]);
+    expect(found.map((hit) => [hit.word, hit.protected])).toEqual([
+      ["CopilotKit", true],
+      ["CopilotKit", false],
+    ]);
   });
 
   test("openbot 族的四种写法不分大小写都算，且带族标记", () => {
@@ -448,37 +453,40 @@ describe("report.ts 命令行", () => {
   });
 
   test("--scope 限定到只有已保护命中的文件时，--fail-on-unprotected 退出 0", () => {
-    put(
-      "xiongbao/shared/audit-words.ts",
-      'const ref = "openbot/share_private_information";\n',
-    );
+    // 真实清单里限定到 biome.json 的 forever 条目：lint 规则里依赖包的路径通配。
+    put("xiongbao/biome.json", '{ "groups": ["@copilotkit/**"] }\n');
     gitAdd();
     const result = run([
       "--phase",
       "R1",
       "--scope",
-      "xiongbao/shared/audit-words.ts",
+      "xiongbao/biome.json",
       "--fail-on-unprotected",
     ]);
     expect(result.code).toBe(0);
+    // 同样的文字在别的文件里不受保护：scope 换过去就退出 1。
+    put("xiongbao/other.json", '{ "groups": ["@copilotkit/**"] }\n');
+    gitAdd();
+    expect(
+      run([
+        "--phase",
+        "R1",
+        "--scope",
+        "xiongbao/other.json",
+        "--fail-on-unprotected",
+      ]).code,
+    ).toBe(1);
   });
 
   test("--fail-on-any 放行 forever 与 until R5 条目保护的命中，别的命中照样退出 1", () => {
-    // 真实清单里限定到这两个文件的 forever 条目：已装旧版移动端的回调 scheme 与审计记录里的旧工具引用。
-    put(
-      "xiongbao/server/src/auth/index.ts",
-      'const scheme = "openbotmobile://";\n',
-    );
-    put(
-      "xiongbao/shared/audit-words.ts",
-      'const ref = "openbot/share_private_information";\n',
-    );
+    // 真实清单里限定到这两个文件的 forever 条目：许可证段的上游版权行与 lint 规则里依赖包的路径通配。
+    put("xiongbao/biome.json", '{ "groups": ["@copilotkit/**"] }\n');
     put("xiongbao/server/src/a.ts", "export const openbotRoot = 1;\n");
     gitAdd();
     const lasting = [
       "--scope",
-      "xiongbao/server/src/auth/index.ts",
-      "xiongbao/shared/audit-words.ts",
+      "xiongbao/shared/licence-paragraph.ts",
+      "xiongbao/biome.json",
     ];
     const passed = run(["--phase", "R4", ...lasting, "--fail-on-any"]);
     expect(passed.code).toBe(0);
@@ -492,7 +500,8 @@ describe("report.ts 命令行", () => {
     ]);
     expect(failed.code).toBe(1);
     expect(failed.err).toContain("xiongbao/server/src/a.ts:1");
-    expect(failed.err).not.toContain("audit-words.ts");
+    expect(failed.err).not.toContain("licence-paragraph.ts");
+    expect(failed.err).not.toContain("biome.json");
   });
 
   test("上游自有地址算已保护，但 --fail-on-any 不放行：它在产品里该删", () => {
@@ -533,8 +542,9 @@ describe("report.ts 命令行", () => {
     gitAdd();
     const result = run(["--phase", "R1"]);
     expect(result.code).toBe(0);
-    expect(result.out).toMatch(/xiongbao\/server\s+\|?\s*1\s+\|?\s*1/);
-    expect(result.out).toMatch(/合计/);
+    expect(result.out).toMatch(/xiongbao\/server\s+\|\s*1\s+\|\s*0\n/);
+    expect(result.out).toMatch(/xiongbao\/shared\s+\|\s*0\s+\|\s*1\n/);
+    expect(result.out).toMatch(/合计\s+\|\s*1\s+\|\s*1/);
   });
 
   test("--scope 匹配不到被跟踪文件时退出 2 并说明，不会空过", () => {

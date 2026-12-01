@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { ProtectEntry } from "./rename-map";
 
 const script = join(import.meta.dir, "apply.ts");
 
@@ -50,8 +52,8 @@ function read(path: string): string {
   return readFileSync(join(root, path), "utf8");
 }
 
-function run(args: string[], cwd = root) {
-  const result = Bun.spawnSync(["bun", script, ...args], {
+function run(args: string[], cwd = root, tool = script) {
+  const result = Bun.spawnSync(["bun", tool, ...args], {
     cwd,
     env: GIT_ENV,
   });
@@ -64,6 +66,23 @@ function run(args: string[], cwd = root) {
       | Report
       | undefined,
   };
+}
+
+/**
+ * 用内联构造的保护清单跑改名工具：把 apply.ts 与 rename-map.ts 拷到临时目录，旁边放构造的 protect.json
+ * （rename-map.ts 按自己所在目录找清单）。运维仓库的真实清单在产品仓库 R5 清理后已没有限定到文件、含旧名的条目，
+ * 命令行对保护条目的接线（阶段、文件作用域）用构造的条目来证。
+ */
+function withProtect(entries: ProtectEntry[], body: (tool: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), "rebrand-tool-"));
+  try {
+    for (const name of ["apply.ts", "rename-map.ts"])
+      copyFileSync(join(import.meta.dir, name), join(dir, name));
+    writeFileSync(join(dir, "protect.json"), JSON.stringify(entries));
+    body(join(dir, "apply.ts"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 beforeEach(() => {
@@ -201,7 +220,17 @@ describe("apply CLI", () => {
     );
     git("add", "-A");
     git("commit", "-q", "-m", "auth");
-    run(["--phase", "R4", "xiongbao/"]);
+    const entries: ProtectEntry[] = [
+      {
+        text: '"openbotmobile://"',
+        file: "xiongbao/server/src/auth/index.ts",
+        until: "forever",
+        reason: "已装旧版移动端登记的回调 scheme",
+      },
+    ];
+    withProtect(entries, (tool) => {
+      expect(run(["--phase", "R4", "xiongbao/"], root, tool).code).toBe(0);
+    });
     expect(read("xiongbao/server/src/auth/index.ts")).toBe(
       'const s = "openbotmobile://"; const xiongbaoX = 1;\n',
     );
@@ -344,7 +373,7 @@ describe("apply CLI", () => {
   });
 
   test("带作用域的保护只在自己的文件里生效，别处同样的文字照改", () => {
-    // 真实清单里限定到 shared/xiongbao-actor.ts 的 forever 条目：审计记录里的旧来源标记前缀。
+    // 构造的条目限定到 shared/xiongbao-actor.ts：审计记录里的旧来源标记前缀。
     put(
       "xiongbao/shared/xiongbao-actor.ts",
       'export const old = (actor: string) => actor.startsWith("openbot:");\n',
@@ -355,7 +384,19 @@ describe("apply CLI", () => {
     );
     git("add", "-A");
     git("commit", "-q", "-m", "scoped");
-    run(["--phase", "R1", "xiongbao/shared/"]);
+    const entries: ProtectEntry[] = [
+      {
+        text: 'actor.startsWith("openbot:")',
+        file: "xiongbao/shared/xiongbao-actor.ts",
+        until: "forever",
+        reason: "审计记录里的旧来源标记前缀",
+      },
+    ];
+    withProtect(entries, (tool) => {
+      expect(run(["--phase", "R1", "xiongbao/shared/"], root, tool).code).toBe(
+        0,
+      );
+    });
     expect(read("xiongbao/shared/xiongbao-actor.ts")).toContain(
       'actor.startsWith("openbot:")',
     );

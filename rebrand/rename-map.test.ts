@@ -40,14 +40,24 @@ describe("renameText", () => {
   });
 
   test("forever 条目在自己的文件里每个阶段都受保护，同一行的别的写法照改", () => {
+    // 内联构造：产品仓库 R5 清理后旧品牌的历史值改为编码存放，真实清单里已没有限定到文件、含旧名的 forever 条目。
     const file = "xiongbao/server/src/auth/index.ts";
-    for (const phase of ["R1", "R4"] as const)
+    const entries: ProtectEntry[] = [
+      { text: '"openbotmobile://"', file, until: "forever", reason: "f" },
+    ];
+    for (const phase of ["R1", "R2", "R3", "R4"] as const)
       expect(
-        renameText('"openbotmobile://", openbotRoot', loadProtect(phase, file)),
+        renameText(
+          '"openbotmobile://", openbotRoot',
+          buildProtect(entries, phase, file),
+        ),
       ).toBe('"openbotmobile://", xiongbaoRoot');
-    expect(renameText('"openbotmobile://"', loadProtect("R4"))).toBe(
+    expect(renameText('"openbotmobile://"', buildProtect(entries, "R4"))).toBe(
       '"xiongbaomobile://"',
     );
+    expect(
+      renameText('"openbotmobile://"', buildProtect(entries, "R4", "b/x.ts")),
+    ).toBe('"xiongbaomobile://"');
   });
 
   test("许可证署名与依赖包名永远不动", () => {
@@ -191,19 +201,37 @@ describe("保护清单按阶段到期", () => {
     expect(lasting.test("kept-to-r5")).toBe(true);
   });
 
-  test("运维仓库的真实清单只剩 forever、R5 与 upstream（上游自有）条目", () => {
-    const kinds = new Set(readProtectEntries().map((entry) => entry.until));
-    expect([...kinds].sort()).toEqual(["R5", "forever", "upstream"]);
-    // R5 条目挺过 R4：v0.2.17 拒绝旧前缀的判定在 R4 仍受保护，别处同样的文字照改。
+  test("until R5 条目挺过 R4：在自己的文件里 R4 仍受保护，别处同样的文字照改", () => {
+    // 内联构造：产品仓库 R5 清理后，运维仓库的真实清单里已没有 until R5 条目。
+    const file = "xiongbao/shared/env-name.ts";
+    const entries: ProtectEntry[] = [
+      { text: 'OLD_PREFIX = "OPENBOT_"', file, until: "R5", reason: "r5" },
+    ];
     const refusal = 'OLD_PREFIX = "OPENBOT_"';
-    expect(
-      renameText(refusal, loadProtect("R4", "xiongbao/shared/env-name.ts")),
-    ).toBe(refusal);
-    expect(renameText(refusal, loadProtect("R4"))).toBe(
+    for (const phase of ["R1", "R2", "R3", "R4"] as const)
+      expect(renameText(refusal, buildProtect(entries, phase, file))).toBe(
+        refusal,
+      );
+    expect(renameText(refusal, buildProtect(entries, "R4"))).toBe(
       'OLD_PREFIX = "XIONGBAO_"',
     );
+    expect(renameText(refusal, buildProtect(entries, "R4", "b/x.ts"))).toBe(
+      'OLD_PREFIX = "XIONGBAO_"',
+    );
+  });
+
+  test("运维仓库的真实清单只剩 forever 与 upstream（上游自有）条目", () => {
+    const kinds = new Set(readProtectEntries().map((entry) => entry.until));
+    expect([...kinds].sort()).toEqual(["forever", "upstream"]);
+    // 真实的 forever 条目：许可证段的上游版权行，R4 照样不动。
     const copyright = "Copyright (c) 2026 CopilotKit";
     expect(renameText(copyright, loadProtect("R4"))).toBe(copyright);
+    expect(
+      renameText(
+        copyright,
+        loadProtect("R4", "xiongbao/shared/licence-paragraph.ts"),
+      ),
+    ).toBe(copyright);
   });
 
   test("每个条目的 until 与 reason 合法，pattern 能编译", () => {
@@ -424,6 +452,21 @@ describe.skipIf(!PRODUCT_REPO)("保护清单与产品仓库源码一致", () => 
       grep(["-F", "-q", "-e", entry.text], scopeOf(entry)),
     );
     expect(missing.map((entry) => entry.text)).toEqual([]);
+  }, 120_000);
+
+  // upstream 条目不在此列：上游自有地址在产品里该删，它们保护的是同步进来的上游代码。
+  test("带作用域的 pattern 条目在自己的文件里有命中", async () => {
+    const scopedPatterns = readProtectEntries().filter(
+      (entry): entry is ProtectEntry & { pattern: string; file: string } =>
+        typeof entry.pattern === "string" && typeof entry.file === "string",
+    );
+    expect(scopedPatterns.length).toBeGreaterThan(0);
+    const missing = await inParallel(scopedPatterns, (entry) =>
+      grep(["-P", "-q", "-e", entry.pattern], scopeOf(entry)),
+    );
+    expect(missing.map((entry) => `${entry.file}: ${entry.pattern}`)).toEqual(
+      [],
+    );
   }, 120_000);
 
   test("text 条目不拆名：以单词字符结尾的文字，树里每个命中处后面都不紧跟单词字符", async () => {

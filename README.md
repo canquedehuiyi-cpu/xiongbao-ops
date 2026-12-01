@@ -4,7 +4,7 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| `rebrand/` | 去品牌改名表（`rename-map.ts`）、保护清单（`protect.json`，只剩 `forever`、`until: "R5"` 与 `upstream` 上游自有地址三类）、改名工具（`apply.ts`）、剩余旧词报告（`report.ts`）。从产品仓库 `xiongbao/scripts/rebrand/` 搬来 |
+| `rebrand/` | 去品牌改名表（`rename-map.ts`）、保护清单（`protect.json`，对着现在的产品仓库核对；产品仓库 R5 清理后只剩 `forever` 与 `upstream` 上游自有地址两类，`until: "R5"` 条目已随旧名改为编码存放而删除）、改名工具（`apply.ts`）、剩余旧词报告（`report.ts`）。从产品仓库 `xiongbao/scripts/rebrand/` 搬来 |
 | `sync/` | 上游同步工具、上游地址与同步点（`state.json`），用法见 [`sync/README.md`](sync/README.md) |
 | `reference/upstream/` | 产品仓库里删掉的旧同步说明、脚本与工作流原文，只作参考 |
 | `export/` | 把产品仓库导出成干净新仓库的脚本（`export-clean-repo.sh`）、去留清单（`manifest.txt`）与给用户过目的 `docs/` 去留说明（`docs-review.md`） |
@@ -40,7 +40,7 @@ export/export-clean-repo.sh <产品仓库路径> <输出目录> --author-name <�
 bun test
 ```
 
-`rebrand/rename-map.test.ts` 里「保护清单与产品仓库源码一致」一组要对着产品仓库跑，设了环境变量才跑：
+`rebrand/rename-map.test.ts` 里「保护清单与产品仓库源码一致」一组要对着现在的产品仓库（新仓库 main 或文件树相同的检出）跑，设了环境变量才跑。它核对 `text` 条目原样在树里、带作用域的 `pattern` 条目在自己的文件里有命中、带作用域的条目指向的文件都存在；`upstream` 条目不核对（上游自有地址在产品里该删，它们保护的是同步进来的上游代码）：
 
 ```bash
 PRODUCT_REPO=<产品仓库路径> bun test rebrand/rename-map.test.ts

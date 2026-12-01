@@ -90,10 +90,10 @@ bun sync/sync-upstream.ts --confirm --target <上游目标提交> --product <产
 
 - 有六种写法，按顺序做子串替换，区分大小写：`@openbot/`→`@xiongbao/`、`OPENBOT`→`XIONGBAO`、`OpenBot`→`XiongBao`、`Openbot`→`Xiongbao`、`openBot`→`xiongBao`、`openbot`→`xiongbao`。
 - 跳过路径的内容和文件名都不改：`archives/`、`xiongbao/server/drizzle/`、`xiongbao/server/recovery/**/sql/`、`xiongbao/server/recovery/**/meta/`、`node_modules/`、`bun.lock`。二进制文件也不改。
-- 保护清单只剩三类条目：
-  - `forever` 条目：已经落在用户数据里、必须永远认的旧名，以及许可证和依赖包路径。
-  - `until: "R5"` 条目：要等运维先在第三方系统里改名（例如 Composio 控制台里的旧后缀），或者要在 R5 导出新仓库前才删的拒绝旧名代码。R4 关口放行它们。
+- 保护清单只剩两类条目（R5 之后产品仓库里已没有任何写法的旧名，必须继续认的旧值都编码存放在产品的 `shared/legacy-names.ts`，`until: "R5"` 条目随之全部删掉）：
+  - `forever` 条目：许可证署名和依赖包路径（`@copilotkit/*` 等），对着新产品仓库核实过。
   - `upstream` 条目：上游自有地址。同步时不改名，但它们留在产品里会被报出来。
+- 上游补丁里如果出现旧值的明文（例如旧的移动端回调 scheme、旧的工具引用前缀），改名会把它们改成新名；产品里这些地方读的是编码后的旧值，合并时以产品现有代码为准。
 
 ## 测试
 

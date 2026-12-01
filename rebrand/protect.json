@@ -1,48 +1,12 @@
 [
   {
-    "text": "\"openbot/share_private_information\"",
-    "file": "xiongbao/server/src/proactive/private-share.ts",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：审批记录的动作摘要（action_digest）覆盖 toolRef，记录不能改写、迁移也没改，执行审批记录里的动作时仍要认 v0.2.16 之前的引用（approvals/execute.ts）；保存的规则已由 0241 改成新引用，规则匹配只认新引用"
-  },
-  {
-    "text": "\"openbot/share_private_information\"",
-    "file": "xiongbao/shared/audit-words.ts",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：审计记录只追加、不改写，0240 之前的旧行里工具引用仍是旧名，活动页只要还留着这些行就要按它显示中文名"
-  },
-  {
-    "text": "\"openbotmobile://\"",
-    "file": "xiongbao/server/src/auth/index.ts",
-    "until": "forever",
-    "reason": "已装到手机上的旧版移动端（2026-11-12 改名前构建）在系统里登记的回调 scheme 是 openbotmobile://，服务器无法让已装客户端改登记，去掉就会让这些手机永远登录不回来；服务器继续双认（仅在配置了 EXPO_PROJECT_ID 的部署上才信任该 scheme）。只写新：新构建只登记 xiongbao://"
-  },
-  {
-    "text": "startsWith(\"openbot/\")",
-    "file": "xiongbao/app/src/components/approvals/describe-rules.tsx",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：审批记录（摘要覆盖、不可改写）与审计行（只追加）里 v0.2.16 之前的工具引用前缀，网页按私密信息显示"
-  },
-  {
-    "file": "xiongbao/LICENSE",
-    "text": "Copyright (c) 2026 CopilotKit",
-    "until": "forever",
-    "reason": "MIT 许可证署名（只在许可证文件里）"
-  },
-  {
-    "file": "xiongbao/NOTICE",
-    "text": "Copyright (c) 2026 CopilotKit",
-    "until": "forever",
-    "reason": "MIT 许可证署名（只在许可证文件里）"
-  },
-  {
     "file": "xiongbao/biome.json",
     "text": "\"@copilotkit/**\"",
     "until": "forever",
     "reason": "lint 规则里依赖包 @copilotkit/* 的路径通配，不是品牌"
   },
   {
-    "file": "xiongbao/app/tests/a2ui-frame.test.tsx",
+    "file": "xiongbao/app/src/main.tsx",
     "text": "\"@copilotkit/react-core/v2/styles.css\"",
     "until": "forever",
     "reason": "依赖包 @copilotkit/* 的模块路径（按包名解析依赖文件），不是品牌"
@@ -52,138 +16,6 @@
     "pattern": "\"@copilotkit/(?:react-core/v2|shared)/generative-ui\"",
     "until": "forever",
     "reason": "依赖包 @copilotkit/* 的模块路径（按包名解析依赖文件），不是品牌"
-  },
-  {
-    "file": "xiongbao/app/tests/router.test.ts",
-    "text": "/node_modules/.bun/@copilotkit+react-core@1.70.1/node_modules/@copilotkit/react-core/dist/index.js",
-    "until": "forever",
-    "reason": "依赖包 @copilotkit/* 的模块路径（按包名解析依赖文件），不是品牌（分包规则对 node_modules 路径的判断）"
-  },
-  {
-    "file": "xiongbao/scripts/acceptance/i18n-scan.ts",
-    "text": "|copilotkit|",
-    "until": "forever",
-    "reason": "界面文案扫描器的品牌词表：要能认出这个词才能拦住它，不是品牌"
-  },
-  {
-    "file": "xiongbao/server/tests/auth-mobile-scheme.integration.test.ts",
-    "pattern": "openbotmobile",
-    "until": "forever",
-    "reason": "测试证明 auth/index.ts 永久保留的旧移动端回调 scheme（已装旧版移动端的登记，见该条）仍被接受、仿冒前缀仍被拒绝"
-  },
-  {
-    "file": "xiongbao/shared/xiongbao-actor.ts",
-    "text": "actor.startsWith(\"openbot:\")",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：系统来源标记的旧前缀：0240 改写了除审计外各表里的标记，审计记录只追加、保留旧前缀，活动页只要还留着这些行就要把它们读成系统发起"
-  },
-  {
-    "file": "xiongbao/app/tests/audit-grant-rows.test.tsx",
-    "pattern": "\"openbot:(?:always-on|personal-defaults)\"",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：测试证明活动页把审计记录里 0240 之前写下的旧前缀来源标记（只追加、不改写）读成系统发起"
-  },
-  {
-    "file": "xiongbao/app/tests/audit-xiongbao-setup-rows.test.tsx",
-    "pattern": "\"openbot:(?:always-on|personal-defaults)\"",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：测试证明活动页把审计记录里 0240 之前写下的旧前缀来源标记（只追加、不改写）读成系统发起"
-  },
-  {
-    "file": "xiongbao/app/tests/personal-says-xiongbao.test.tsx",
-    "pattern": "\"openbot:(?:always-on|personal-defaults)\"",
-    "until": "forever",
-    "reason": "永久保留（R4 裁决）：测试证明活动页把审计记录里 0240 之前写下的旧前缀来源标记（只追加、不改写）读成系统发起"
-  },
-  {
-    "text": "LEGACY_CONFIG_SUFFIX = \"(OpenBot)\"",
-    "file": "xiongbao/server/src/plugins/composio-adapter.ts",
-    "until": "R5",
-    "reason": "保留到 R5（R4 裁决）：Composio 项目里改名前建的 auth config 名后缀（第三方系统里的登记，迁移够不着）：读取端认它，免得重复建 config。前置运维步骤：运维先在 Composio 控制台把所有仍以旧后缀结尾的 auth config 改成现在的后缀，之后才能删这个常量与下面几处测试"
-  },
-  {
-    "file": "xiongbao/server/tests/brand-third-party.test.ts",
-    "pattern": "\\((?:OpenBot)\\)",
-    "until": "R5",
-    "reason": "保留到 R5（R4 裁决）：测试证明 composio-adapter.ts 仍认改名前建的 auth config 名后缀（LEGACY_CONFIG_SUFFIX）；随它在运维改完 Composio 控制台里的 config 名后删除"
-  },
-  {
-    "file": "xiongbao/server/tests/brokered-multiple-accounts.integration.test.ts",
-    "pattern": "\\((?:OpenBot)\\)",
-    "until": "R5",
-    "reason": "保留到 R5（R4 裁决）：测试证明 composio-adapter.ts 仍认改名前建的 auth config 名后缀（LEGACY_CONFIG_SUFFIX）；随它在运维改完 Composio 控制台里的 config 名后删除"
-  },
-  {
-    "file": "xiongbao/server/tests/composio-adapter.test.ts",
-    "pattern": "\\((?:OpenBot)\\)",
-    "until": "R5",
-    "reason": "保留到 R5（R4 裁决）：测试证明 composio-adapter.ts 仍认改名前建的 auth config 名后缀（LEGACY_CONFIG_SUFFIX）；随它在运维改完 Composio 控制台里的 config 名后删除"
-  },
-  {
-    "file": "xiongbao/server/tests/composio-deployment-client.test.ts",
-    "pattern": "\\((?:OpenBot)\\)",
-    "until": "R5",
-    "reason": "保留到 R5（R4 裁决）：测试证明 composio-adapter.ts 仍认改名前建的 auth config 名后缀（LEGACY_CONFIG_SUFFIX）；随它在运维改完 Composio 控制台里的 config 名后删除"
-  },
-  {
-    "file": "xiongbao/server/src/plugins/composio-adapter.ts",
-    "text": "\"Linear (OpenBot)\"",
-    "until": "R5",
-    "reason": "保留到 R5（R4 裁决）：注释里举的是 LEGACY_CONFIG_SUFFIX 兼容读取的旧 auth config 名；随它在运维改完 Composio 控制台里的 config 名后删除"
-  },
-  {
-    "file": "xiongbao/shared/env-name.ts",
-    "text": "OLD_PREFIX = \"OPENBOT_\"",
-    "until": "R5",
-    "reason": "v0.2.17 拒绝从未经 v0.2.16 改名的环境启动：只认这个旧前缀以便点名拒绝（settingsUnderOldNamesOnly），从不读取它的值；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/docker/s6/scripts/env-defaults.sh",
-    "text": "old=OPENBOT_",
-    "until": "R5",
-    "reason": "容器内拒绝 v0.2.16 之前旧前缀配置名的判定（env-defaults.sh 与 shared/env-name.ts 同一规则）；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/server/src/db/upgrade-gate.ts",
-    "pattern": "\"openbot_(?:app|role_writer)\"",
-    "until": "R5",
-    "reason": "迁移前拒绝未经 v0.2.16 改名的库：只读查询改名前的两个应用角色名是否还在（RENAMED_ROLES），从不创建或写入；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/server/tests/upgrade-gate.test.ts",
-    "pattern": "\\bopenbot_(?:app|role_writer)\\b",
-    "until": "R5",
-    "reason": "测试证明迁移前的判定点名改名前的应用角色并拒绝（旧名就是被测输入）；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/server/tests/env-name.test.ts",
-    "pattern": "OLD = \"OPENBOT_\"",
-    "until": "R5",
-    "reason": "测试证明只用 v0.2.16 之前旧前缀设置时拒绝启动（旧前缀就是被测输入）；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/app/tests/old-setting-names.test.ts",
-    "pattern": "OLD = \"OPENBOT_\"",
-    "until": "R5",
-    "reason": "测试证明 dev server 与 app/serve.ts 拒绝只用 v0.2.16 之前旧前缀写的地址设置（旧前缀就是被测输入）；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/agent-computer/tests/local-chrome-startup.test.ts",
-    "pattern": "OPENBOT_LOCAL_COMPUTER_DIR",
-    "until": "R5",
-    "reason": "测试证明本机 Chrome 电脑脚本拒绝 v0.2.16 之前旧名的数据目录设置（旧名就是被测输入）；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/docker/tests/env-defaults.test.sh",
-    "pattern": "OPENBOT_[A-Z0-9_]*",
-    "until": "R5",
-    "reason": "测试证明容器拒绝 v0.2.16 之前旧前缀的配置名、点名不报值，含京东云 .env.delivery 改名前形状的夹具（旧名就是被测输入）；随拒绝代码在 R5 导出新仓库前删除"
-  },
-  {
-    "file": "xiongbao/docker/tests/upgrade-gate.test.sh",
-    "pattern": "OLD_USER=openbot OLD_DB=openbot",
-    "until": "R5",
-    "reason": "测试用 initdb 造出改名前超级用户与库名的集群，证明 upgrade-gate.sh 拒绝 v0.2.15 形状的卷、放行新卷（旧名就是被测输入）；随拒绝代码在 R5 导出新仓库前删除"
   },
   {
     "pattern": "(?i:copilotkit/(?:charts/)?openbot[\\w.-]*)",
