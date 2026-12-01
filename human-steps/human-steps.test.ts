@@ -123,6 +123,135 @@ describe.skipIf(!found)("人工步骤清单与产品仓库代码一致", () => {
     );
   });
 
+  // v0.2.18-rc.1 升级单（第 23 节）同样原样在京东云服务器上执行。每一块都要能取出、按 bash 解析（还原用的一次性
+  // 容器脚本在镜像里由 sh 跑，单独按 POSIX sh 解析）；手写的镜像 digest、提交号是这次发布的那些；迁移记录的 hash
+  // 前缀和 0002 加的列是产品仓库 drizzle/ 里的那些（发布后不再变，所以以后加了迁移也成立）；起新容器的
+  // `docker run` 和第 22 节在这台机器上跑过的一字不差；第 23 节不写产品代码里登记的旧示例目录名和旧品牌名。
+  test("every v0.2.18-rc.1 upgrade-sheet block parses and carries this release's images, commit and migration", async () => {
+    const JCR =
+      "xiongbao-work-cn-north-1.jcr.service.jdcloud.com/xiongbao@sha256:33282c04e533d0bedde510922344553a1c7c041855e18615961567d6d2963e13";
+    const GHCR =
+      "ghcr.io/canquedehuiyi-cpu/xiongbao@sha256:3240f07f72db720e78cd9f7a077dca28c8b57a695afd9d517f0ceb867c7ef39a";
+    const COMMIT = "0a16ab01272ccb942f7df16804a2cb1ce1298d50";
+    const { extractBlock } = (await import(
+      join(product, "scripts", "ci", "manual-blocks.mjs")
+    )) as { extractBlock: ExtractBlock };
+    const sheet = readFileSync(SHEET, "utf8");
+    const start = sheet.indexOf("\n## 23. v0.2.18-rc.1 升级");
+    expect(start).toBeGreaterThan(0);
+    const section = sheet.slice(start);
+    const names = [
+      ...new Set(
+        [...section.matchAll(/^<!-- (v0218:[a-z0-9-]+):begin -->$/gm)].map(
+          (match) => match[1] as string,
+        ),
+      ),
+    ];
+    expect(names.length).toBeGreaterThanOrEqual(19);
+    const blocks: Record<string, string> = {};
+    for (const name of names) {
+      const { lang, body } = extractBlock(sheet, name);
+      expect({ name, lang }).toEqual({ name, lang: "bash" });
+      const parsed = spawnSync("bash", ["-n"], {
+        input: body,
+        encoding: "utf8",
+      });
+      expect({ name, status: parsed.status, stderr: parsed.stderr }).toEqual({
+        name,
+        status: 0,
+        stderr: "",
+      });
+      blocks[name] = body;
+    }
+    const inner = /<<'RESTORE'\n([\s\S]*?\n)RESTORE\n/.exec(
+      blocks["v0218:rollback-b-restore"] ?? "",
+    )?.[1];
+    expect(typeof inner).toBe("string");
+    const innerParsed = spawnSync("sh", ["-n"], {
+      input: String(inner),
+      encoding: "utf8",
+    });
+    expect({ status: innerParsed.status, stderr: innerParsed.stderr }).toEqual(
+      { status: 0, stderr: "" },
+    );
+
+    // 这次发布：新仓库的发布记录、京东云那份按 digest、构建提交。
+    expect(blocks["v0218:fetch"]).toContain(
+      "https://github.com/canquedehuiyi-cpu/xiongbao/releases/download/v0.2.18-rc.1/container-images.json",
+    );
+    expect(blocks["v0218:record"]).toContain(`NEW_IMAGE=${JCR}\n`);
+    expect(blocks["v0218:record"]).toContain(`WANT_GHCR=${GHCR}\n`);
+    expect(blocks["v0218:record"]).toContain(`WANT_COMMIT=${COMMIT}\n`);
+    expect(section).toContain(`\`revision=\` 后面应是 \`${COMMIT}\``);
+    expect(section).toContain(`正是 \`${JCR.split("@")[1]}\``);
+
+    // 起新容器：和第 22 节在这台机器上跑过的 docker run 一字不差（同一个 env 文件、端口、卷）。
+    const run = (block: string | undefined) =>
+      /\n( {2}docker run -d --name xiongbao [\s\S]*?"\$NEW_IMAGE"\n)/.exec(
+        block ?? "",
+      )?.[1];
+    const v0217Run = run(extractBlock(sheet, "v0217:switch").body);
+    expect(typeof v0217Run).toBe("string");
+    expect(run(blocks["v0218:switch"])).toBe(v0217Run);
+
+    // 迁移：0002 跟在基线和 0001 后面；迁移记录的 hash 前缀和 0002 加的四列是产品仓库里的。
+    const drizzle = join(product, "server", "drizzle");
+    const { readMigrationFolder } = (await import(
+      join(product, "server", "src", "db", "migration-reach.ts")
+    )) as { readMigrationFolder: (folder: string) => Promise<Migration[]> };
+    const migrations = (await readMigrationFolder(drizzle)).slice(0, 3);
+    expect(migrations.map((migration) => migration.tag)).toEqual([
+      "0000_baseline",
+      "0001_memory_corrections",
+      "0002_model_last_test",
+    ]);
+    const prefixes = migrations.map((migration) => migration.hash.slice(0, 12));
+    expect(section).toContain(`\`ledger=3 ${prefixes.join(",")}\``);
+    expect(section).toContain(`\`ledger=2 ${prefixes.slice(0, 2).join(",")}\``);
+    const columns = [
+      ...readFileSync(join(drizzle, "0002_model_last_test.sql"), "utf8").matchAll(
+        /^ALTER TABLE "public"\."model_registry" ADD COLUMN "([a-z_]+)"/gm,
+      ),
+    ]
+      .map((match) => match[1] as string)
+      .sort();
+    expect(columns).toHaveLength(4);
+    expect(section).toContain(`\`last_test_columns=${columns.join(",")}\``);
+    const changelog = readFileSync(join(product, "CHANGELOG.md"), "utf8");
+    const notes = changelog.slice(
+      changelog.indexOf("\n## 0.2.18\n"),
+      changelog.indexOf("\n## 0.2.17\n"),
+    );
+    expect(notes).toContain("**从 v0.2.17 升级。**");
+    expect(notes).toContain("`0002_model_last_test` 给 `model_registry` 加四个可空列");
+
+    // 不写旧名：产品代码登记的旧示例目录名、旧品牌名都不在第 23 节；命令里用 rot13 拼出的旧前缀就是旧品牌名加下划线。
+    const { LEGACY_TENANT_PACKAGE_DIRECTORY, LEGACY_TOOL_REF_PREFIX } =
+      (await import(join(product, "shared", "legacy-names.ts"))) as {
+        LEGACY_TENANT_PACKAGE_DIRECTORY: string;
+        LEGACY_TOOL_REF_PREFIX: string;
+      };
+    const oldBrand = LEGACY_TOOL_REF_PREFIX.replace(/\/$/, "");
+    expect(oldBrand.length).toBeGreaterThan(3);
+    expect(section.toLowerCase()).not.toContain(
+      LEGACY_TENANT_PACKAGE_DIRECTORY.toLowerCase(),
+    );
+    expect(section.toLowerCase()).not.toContain(oldBrand.toLowerCase());
+    for (const name of ["v0218:check", "v0218:verify"]) {
+      const encoded = /printf '%s' ([A-Z_]+) \| tr 'A-Za-z' 'N-ZA-Mn-za-m'/.exec(
+        blocks[name] ?? "",
+      )?.[1];
+      const decoded = spawnSync("tr", ["A-Za-z", "N-ZA-Mn-za-m"], {
+        input: String(encoded),
+        encoding: "utf8",
+      }).stdout;
+      expect({ name, decoded }).toEqual({
+        name,
+        decoded: `${oldBrand.toUpperCase()}_`,
+      });
+    }
+  });
+
   // 原在产品仓库 xiongbao/scripts/ci/release-workflow.test.mjs「device-release reads XB_DOWNLOAD_* only
   // inside the device-release Environment」，那里保留对 device-release.yml 本身的断言。
   // device-release.yml reads these at job level (macos's `if:`) or in a job without an Environment
