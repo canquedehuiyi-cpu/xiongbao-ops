@@ -1,0 +1,92 @@
+# 导出到新仓库的去留清单（export-clean-repo.sh 读它）
+#
+# 一行一条：
+#   - <模式>        排除
+#   + <模式>        保留
+#   listed <目录>/  该目录下每个文件都必须被某条规则命中，漏登记的文件让导出直接失败（退出 3）
+#   allow <路径> <精确文本>  放行该文件里恰好一处的这段文本（用户裁定：依赖引用与许可证段按「路径 + 精确文本」逐处放行）。
+#                    文本是路径之后到行尾的全部内容，逐字比对，这一行不能带注释；文本在文件里不是恰好一次就拦下导出。
+# 多条规则命中同一文件时最后一条说了算；一条都不命中的文件保留。
+# 模式：以 / 结尾的是目录；* 不跨 /，** 跨任意层；含 /（包括结尾的）的从仓库根起算，不含 / 的在任意层级按文件名匹配。
+# 路径一律相对产品仓库根（含 xiongbao/、docs/ 的那一层）。
+# 每条的理由见 docs-review.md；docs/ 的去留以用户确认后的 docs-review.md 为准。
+
+listed docs/
+
+# ---- 根目录与其他目录 ----
+- archives/                     # 旧仓库的历史存档
+- *-REPORT.md                   # 根目录的恢复与同步报告（一次性记录）
+- MIGRATION-RECOVERY.md         # 迁移恢复记录（一次性记录）
+- xiongbao/.github/              # 嵌套的工作流副本，看得出是从别处搬来的；新仓库只用根目录 .github/ 下的工作流
+- xiongbao/docs/delivery-acceptance-2026-11-23-deliverables.md   # 一次性的验收记录，链接指向旧仓库的 CI 记录
+# xiongbao/shared/fixtures/releases/provenance.sigstore.json 曾在这里排除（原件是上游发版的签名证明）。
+# 产品侧已换成自造的占位夹具，明文与 base64 解码后都没有旧名，所以改为保留，让依赖它的两个用例真正跑；
+# 万一原件回来，导出时的 base64 解码扫描会拦下它。
+
+# ---- docs/：整目录排除 ----
+- docs/plans/                   # 实施计划（过程文件）
+- docs/superpowers/             # 智能体工作流的过程文件（当前 main 上没有，留着防以后出现）
+- docs/acceptance/              # 验收记录、截图与竞品参照（过程证据，引用旧仓库的提交与 PR）
+- docs/handoff/                 # 工作交接（过程文件）
+- docs/align/                   # 对齐上游的接口说明
+- docs/design/ios-studio/acceptance/   # 改版验收截图与记录（过程证据）
+
+# ---- docs/：逐文件 ----
++ docs/deployment-xiongbao.md
++ docs/decisions/0001-组团流水线的执行通道.md
++ docs/decisions/0002-连接器行的身份.md
++ docs/design/ios-studio/01-任务看板.png
++ docs/design/ios-studio/02-Waker.png
++ docs/design/ios-studio/03-自主工作.png
++ docs/design/ios-studio/04-员工管理.png
++ docs/design/ios-studio/05-能力与资源.png
++ docs/design/ios-studio/IMPLEMENTATION.zh-CN.md
++ docs/design/ios-studio/README.md
++ docs/design/ios-studio/index.html
++ docs/design/ios-studio/preview.js
++ docs/design/ios-studio/theme.css
++ docs/design/ios-studio/熊宝-logo.png
++ docs/design/ios-studio/熊宝-头像.png
++ docs/research/2026-11-15-solo-to-team-skills.md
+
+- docs/specs/2026-10-06-qoderwake-replica.md
++ docs/specs/2026-11-02-f1-avatar-info-sources.md
+- docs/specs/2026-11-02-f2-runner-desktop-client.md
++ docs/specs/2026-11-02-sec1-employee-tool-permissions.md
++ docs/specs/2026-11-04-deferred-stories-overview.md
++ docs/specs/2026-11-04-res2-resource-projects.md
++ docs/specs/2026-11-04-role1-role-templates.md
++ docs/specs/2026-11-04-wf7-flow-graph-nodes.md
++ docs/specs/2026-11-04-wf8-flow-inputs-confirm-events-versions.md
++ docs/specs/2026-11-04-wf9-flow-sessions-sharing.md
++ docs/specs/2026-11-07-desktop-control.md
++ docs/specs/2026-11-07-device-mcp-bridge.md
++ docs/specs/2026-11-08-device-app-discovery.md
++ docs/specs/2026-11-09-per-employee-computer-user.md
+- docs/specs/2026-11-11-brand-removal.md
++ docs/specs/2026-11-11-staffing-by-conversation.md
++ docs/specs/2026-11-12-desktop-write-agent-desktop.md
+- docs/specs/2026-11-12-gradual-rewrite.md
+- docs/specs/2026-11-13-group-unify.md
++ docs/specs/2026-11-14-chat-workbench.md
++ docs/specs/2026-11-14-summon-employees.md
++ docs/specs/2026-11-15-conversation-sidebar.md
++ docs/specs/2026-11-15-delivery-loop.md
++ docs/specs/2026-11-15-external-agents.md
++ docs/specs/2026-11-16-im-channels.md
++ docs/specs/2026-11-19-codex-grade-employee.md
++ docs/specs/2026-11-19-employee-background-runs.md
++ docs/specs/2026-11-19-external-coding-employees-model-proxy.md
++ docs/specs/2026-11-20-employee-depth-optimization.md
++ docs/specs/2026-11-23-deliverables-ready.md
+- docs/specs/2026-11-24-full-rebrand-recon.md
+- docs/specs/2026-11-24-full-rebrand.md
+- docs/specs/2026-11-25-borrowed-improvements.md
++ docs/specs/2026-11-27-settings-consolidation-design.md
++ docs/specs/assets/2026-11-14-chat-workbench-mock.html
+
+# ---- 放行登记（路径 + 精确文本，每条只放行文件里唯一的那一处）----
+# biome 的依赖分组规则里的依赖包通配
+allow xiongbao/biome.json "@copilotkit/**"
+# 随代码分发的 MIT 许可证版权行
+allow xiongbao/shared/licence-paragraph.ts Copyright (c) 2026 CopilotKit

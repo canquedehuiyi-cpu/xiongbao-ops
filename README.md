@@ -7,6 +7,7 @@
 | `rebrand/` | 去品牌改名表（`rename-map.ts`）、保护清单（`protect.json`，只剩 `forever`、`until: "R5"` 与 `upstream` 上游自有地址三类）、改名工具（`apply.ts`）、剩余旧词报告（`report.ts`）。从产品仓库 `xiongbao/scripts/rebrand/` 搬来 |
 | `sync/` | 上游同步工具、上游地址与同步点（`state.json`），用法见 [`sync/README.md`](sync/README.md) |
 | `reference/upstream/` | 产品仓库里删掉的旧同步说明、脚本与工作流原文，只作参考 |
+| `export/` | 把产品仓库导出成干净新仓库的脚本（`export-clean-repo.sh`）、去留清单（`manifest.txt`）与给用户过目的 `docs/` 去留说明（`docs-review.md`） |
 
 只需要 [bun](https://bun.sh)，不需要 `bun install`：本仓库只用 bun 与 node 自带的模块。
 
@@ -23,6 +24,14 @@ bun rebrand/report.ts --phase R4 --fail-on-any --product <产品仓库路径>
 ```bash
 bun rebrand/apply.ts --phase R4 --product <产品仓库路径> [--dry-run] <路径...>
 ```
+
+把产品仓库某个提交的树导出成只有一个提交的新仓库（只在本地建，不加远端、不推送；作者名与邮箱只从参数给）：
+
+```bash
+export/export-clean-repo.sh <产品仓库路径> <输出目录> --author-name <名> --author-email <邮箱> [--ref <提交，默认 main>]
+```
+
+按 `export/manifest.txt` 排除文件，对剩下的树跑验收搜索词。有命中就逐条列出、退出 1，不建仓库。
 
 ## 测试
 

@@ -8,5 +8,5 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["rebrand/**/*.ts", "sync/**/*.ts"]
+  "include": ["rebrand/**/*.ts", "sync/**/*.ts", "export/**/*.ts"]
 }
